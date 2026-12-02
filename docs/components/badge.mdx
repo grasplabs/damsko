@@ -73,7 +73,7 @@ A badge stands at the end of the row it describes, after the thing's name.
 
 ## As a link
 
-`asChild` draws a link as the badge: it stays a link, named by its words, with the keyboard's ring. A label drawn as a link is cut with an ellipsis as any label is, its whole text in its `title`. Its words are its own, so `icon` and `loading` are not drawn: put an `<Icon />` in the link before its words.
+`asChild` draws a link as the badge: it stays a link, named by its words, with the keyboard's ring. A label drawn as a link is cut with an ellipsis as any label is, its whole text in its `title`. Its words are its own, so `icon` and `loading` are not drawn: put an `<Icon />` in the link before its words. It stands at the padding, not concentric with the round end as `icon`'s does, and a label drawn as a link needs a space between it and its words.
 
 <Stage path="badge/link" label="As a link" />
 
@@ -165,24 +165,25 @@ A label has nothing to press; its remove button's hover and keyboard focus are f
     {
       group: "Size",
       key: "Padding",
-      value: "{badge-padding} at each end",
-      note: "a label {badge-label-padding}; {space-1} after a remove button",
+      value: "{badge-padding} and the round end's share at each end",
+      note: "a label {badge-label-padding}. The share is r × (1 − π/4), the corner a round end takes from the words",
     },
     {
       group: "Size",
       key: "Icon",
-      value: "{badge-icon}, stroke {icon-stroke}, {space-1} before the words",
+      value: "{badge-icon}, stroke {icon-stroke}",
+      note: "concentric with the round end: half the height less half the icon on its start, top and bottom, and the same before the words",
     },
     {
       group: "Size",
       key: "Remove button",
       value: "{icon-sm}, its cross {badge-icon}",
-      note: "{tap-target} to a finger on a touch screen",
+      note: "concentric with the end, as an icon is at the start; {tap-target} to a finger on a touch screen",
     },
     {
       group: "Type and shape",
       key: "Words",
-      value: "{text-xs}, {font-weight-medium}",
+      value: "{text-xs}, {font-weight-normal}",
       note: "a label {text-sm} / {text-sm-line}, {text-xs} / {text-xs-line} when small",
     },
     {
@@ -249,7 +250,7 @@ A label has nothing to press; its remove button's hover and keyboard focus are f
       group: "Colour",
       key: "Focus ring",
       value: "{ring-width}, {ring-offset} out",
-      note: "on the remove button, a link and a badge with a tooltip",
+      note: "on a link and a badge with a tooltip; on the remove button, just inside it, clear of the words",
       tokens: ["ring"],
     },
   ]}

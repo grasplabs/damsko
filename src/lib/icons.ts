@@ -178,8 +178,9 @@ import {
 } from "@hugeicons/core-free-icons";
 import type { IconSvgElement } from "@hugeicons/react";
 import * as stylex from "@stylexjs/stylex";
-import { createElement, useId } from "react";
+import { createElement } from "react";
 
+import { useSvgId } from "./utils";
 import type { LayoutStyle } from "./utils";
 import { iconVars } from "./vars.stylex";
 
@@ -302,7 +303,7 @@ const gradientOf = (attrs: IconData[number][1], id: string) => {
 export const Icon = ({ icon, label, style }: IconProps) => {
   const named = label !== undefined && label !== "";
   // One gradient per icon on the page, so a mark in a closed popover never takes another's.
-  const gradient = `icon${useId().replaceAll(/[^\w-]/gu, "")}`;
+  const gradient = useSvgId("icon");
   return createElement(
     "svg",
     {
