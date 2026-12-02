@@ -89,6 +89,7 @@ import {
   DITHER_LEVELS,
   ownValue,
   safeHref,
+  useSvgId,
 } from "../lib/utils";
 import type { DitherTexture, LayoutStyle } from "../lib/utils";
 import { motionVars } from "../lib/vars.stylex";
@@ -222,8 +223,7 @@ const ChartContext = createContext<ChartContextValue>({
 
 const useChart = () => use(ChartContext);
 
-/** An id from React's, as SVG ids and url(#…) take it. */
-const useChartId = () => `chart-${useId().replaceAll(/[^a-zA-Z0-9-]/gu, "")}`;
+const useChartId = () => useSvgId("chart-");
 
 const reducedQuery = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (change: () => void) => {

@@ -22,6 +22,11 @@
 // variant keeps its own shape: destructive and success a full dot, warning a ring, default and
 // info a dash.
 //
+// The words are in the text's regular weight; size and colour make the hierarchy. A pill's ends are
+// drawn for the eye: words get back the room a round end takes from them, and a mark or the remove
+// button sits concentric with its end, with the same room on its three outer sides and before the
+// words.
+//
 // Every value is a token. A caller may set layout only (the `style` prop). The remove button's name
 // comes from the I18nProvider (`badge.remove`, `badge.removeNamed`).
 "use client";
@@ -34,7 +39,7 @@ import type { MouseEvent, ReactElement, ReactNode } from "react";
 import { useI18n } from "../lib/i18n";
 import { Icon, LoaderIcon, XIcon } from "../lib/icons";
 import type { IconData } from "../lib/icons";
-import { focusRing, hyphenate, tapTarget } from "../lib/styles";
+import { focusRing, focusRingInset, hyphenate, tapTarget } from "../lib/styles";
 import {
   colors,
   duration,
@@ -154,6 +159,16 @@ export type BadgeProps =
 const FORCED = media.forcedColors;
 const REDUCED = media.reducedMotion;
 
+// A pill's round end takes room from what stands beside it: the corner a circle leaves empty of
+// the square around it, (1 − π/4) of its radius (about a fifth). Words that meet a round end
+// get that back on top of the padding, so they look as far from the end as the padding says.
+const endRoom = (padding: string, height: string) =>
+  `calc(${padding} + ${height} / 2 * (1 - pi / 4))`;
+
+// A mark at a round end sits concentric with it: the same room on its three outer sides.
+const inset = (height: string, mark: string) =>
+  `calc((${height} - ${mark}) / 2)`;
+
 const turn = stylex.keyframes({
   from: { transform: "rotate(0turn)" },
   to: { transform: "rotate(1turn)" },
@@ -165,16 +180,14 @@ const styles = stylex.create({
     [iconVars.stroke]: sizes.iconStroke,
     display: "inline-flex",
     alignItems: "center",
-    gap: space["1"],
     boxSizing: "border-box",
     // Gives way in a row that is short of room, down to its words' ellipsis.
     minWidth: 0,
     maxWidth: "100%",
     margin: 0,
-    paddingInline: sizes.badgePadding,
     fontFamily: font.sans,
     fontSize: font.textXs,
-    fontWeight: font.weightMedium,
+    fontWeight: font.weightNormal,
     letterSpacing: "normal",
     textDecoration: "none",
     // A long status wraps rather than being cut off, and the pill grows with it. It breaks a word
@@ -196,19 +209,27 @@ const styles = stylex.create({
   // A pill by design, as every badge and tag is: round, never the squircle, which would square its
   // ends (scripts/check-corners.ts names it).
   default: {
+    gap: inset(sizes.badgeHeight, sizes.badgeIcon),
     minHeight: sizes.badgeHeight,
     paddingBlock: `calc((${sizes.badgeHeight} - ${font.textXsLine}) / 2)`,
+    paddingInline: endRoom(sizes.badgePadding, sizes.badgeHeight),
     lineHeight: font.textXsLine,
     borderRadius: `calc(${sizes.badgeHeight} / 2)`,
     cornerShape: "round",
   },
   sm: {
+    gap: inset(sizes.badgeHeightSm, sizes.badgeIcon),
     minHeight: sizes.badgeHeightSm,
     paddingBlock: 0,
+    paddingInline: endRoom(sizes.badgePadding, sizes.badgeHeightSm),
     lineHeight: sizes.badgeHeightSm,
     borderRadius: `calc(${sizes.badgeHeightSm} / 2)`,
     cornerShape: "round",
   },
+  // A mark first (an icon, or the working mark): concentric with the start's round end, the same
+  // room on its start, top and bottom, and that room again before the words.
+  led: { paddingInlineStart: inset(sizes.badgeHeight, sizes.badgeIcon) },
+  ledSm: { paddingInlineStart: inset(sizes.badgeHeightSm, sizes.badgeIcon) },
   // Default: white on a light ground, a veil on a dark one. Every variant has the system's edge.
   variantDefault: {
     color: colors.foreground,
@@ -235,20 +256,19 @@ const styles = stylex.create({
     backgroundColor: colors.infoSubtle,
     boxShadow: sizes.borderStrong,
   },
-  // A label (secondary, outline): one line 24px tall with 8px at each end, the words in the text's
-  // colour and a size up, cut with an ellipsis where a status would wrap.
+  // A label (secondary, outline): one line 24px tall with 8px and the round end's share at each
+  // end, the words in the text's colour and a size up, cut with an ellipsis where a status would
+  // wrap.
   label: {
     [iconVars.size]: sizes.badgeIcon,
     [iconVars.stroke]: sizes.iconStroke,
     display: "inline-flex",
     alignItems: "center",
-    gap: space["1"],
     boxSizing: "border-box",
     maxWidth: "100%",
-    paddingInline: space.badgeLabelPadding,
     borderRadius: radius.full,
     fontFamily: font.sans,
-    fontWeight: font.weightMedium,
+    fontWeight: font.weightNormal,
     color: colors.foreground,
     whiteSpace: "nowrap",
     verticalAlign: "middle",
@@ -257,14 +277,24 @@ const styles = stylex.create({
     outlineOffset: -1,
   },
   labelDefault: {
+    gap: inset(sizes.badgeLabelHeight, sizes.badgeIcon),
     height: sizes.badgeLabelHeight,
+    paddingInline: endRoom(space.badgeLabelPadding, sizes.badgeLabelHeight),
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
   },
   labelSm: {
+    gap: inset(sizes.badgeLabelHeightSm, sizes.badgeIcon),
     height: sizes.badgeLabelHeightSm,
+    paddingInline: endRoom(space.badgeLabelPadding, sizes.badgeLabelHeightSm),
     fontSize: font.textXs,
     lineHeight: font.textXsLine,
+  },
+  labelLed: {
+    paddingInlineStart: inset(sizes.badgeLabelHeight, sizes.badgeIcon),
+  },
+  labelLedSm: {
+    paddingInlineStart: inset(sizes.badgeLabelHeightSm, sizes.badgeIcon),
   },
   secondary: {
     backgroundColor: colors.badgeSecondary,
@@ -286,9 +316,13 @@ const styles = stylex.create({
   },
   labelLinkedDefault: { lineHeight: sizes.badgeLabelHeight },
   labelLinkedSm: { lineHeight: sizes.badgeLabelHeightSm },
-  // With a remove button, the end is the button's own room.
+  // With a remove button, the end is the button's: concentric with the round end, as a mark at the
+  // start is, with that same room before it.
   removable: {
-    paddingInlineEnd: space["1"],
+    paddingInlineEnd: inset(sizes.badgeLabelHeight, sizes.iconSm),
+  },
+  removableSm: {
+    paddingInlineEnd: inset(sizes.badgeLabelHeightSm, sizes.iconSm),
   },
   remove: {
     position: "relative",
@@ -299,6 +333,8 @@ const styles = stylex.create({
     width: sizes.iconSm,
     height: sizes.iconSm,
     margin: 0,
+    // The gap is a cross's room, and the button is wider than its cross.
+    marginInlineStart: `calc((${sizes.badgeIcon} - ${sizes.iconSm}) / 2)`,
     padding: 0,
     borderWidth: 0,
     borderRadius: radius.full,
@@ -525,7 +561,7 @@ const Inside = ({
             keepFocus(event);
             onRemove();
           }}
-          {...stylex.props(styles.remove, focusRing)}
+          {...stylex.props(styles.remove, focusRingInset)}
         >
           <span aria-hidden="true" {...stylex.props(tapTarget)} />
           <Icon icon={XIcon} />
@@ -535,15 +571,37 @@ const Inside = ({
   );
 };
 
-/** The pill's shape at its size: a label's one cut line (a link's too), or a status that wraps. */
-const shapeOf = (label: boolean, size: BadgeSize, linked: boolean) => {
+/**
+ * The pill's shape at its size: a label's one cut line (a link's too), or a status that wraps. `led`
+ * when a mark stands first, at the start's round end; `removable` when the remove button ends it.
+ */
+const shapeOf = ({
+  label,
+  size,
+  linked,
+  led,
+  removable,
+}: {
+  label: boolean;
+  size: BadgeSize;
+  linked: boolean;
+  led: boolean;
+  removable: boolean;
+}) => {
   const small = size === "sm";
   if (!label) {
-    return [styles.badge, hyphenate, small ? styles.sm : styles.default];
+    return [
+      styles.badge,
+      hyphenate,
+      small ? styles.sm : styles.default,
+      led && (small ? styles.ledSm : styles.led),
+    ];
   }
   return [
     styles.label,
     small ? styles.labelSm : styles.labelDefault,
+    led && (small ? styles.labelLedSm : styles.labelLed),
+    removable && (small ? styles.removableSm : styles.removable),
     linked && styles.labelLinked,
     linked && (small ? styles.labelLinkedSm : styles.labelLinkedDefault),
   ];
@@ -590,9 +648,15 @@ export const Badge = ({
   // Only a label is taken away.
   const remove = label ? onRemove : undefined;
   const look = stylex.props(
-    shapeOf(label, size, linked),
+    shapeOf({
+      label,
+      size,
+      linked,
+      // The caller's element holds its own icon, if any, among its words.
+      led: !linked && (icon !== undefined || loading === true),
+      removable: remove !== undefined && !linked,
+    }),
     pillLooks[variant],
-    remove !== undefined && !linked && styles.removable,
     linked && styles.link,
     explained && styles.explained,
     (explained || linked) && focusRing,

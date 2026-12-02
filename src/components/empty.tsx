@@ -37,7 +37,12 @@ import {
   size as sizes,
   space,
 } from "../lib/tokens.stylex";
-import { announce, BAYER_MATRIX, DITHER_GEOMETRY } from "../lib/utils";
+import {
+  announce,
+  BAYER_MATRIX,
+  DITHER_GEOMETRY,
+  useSvgId,
+} from "../lib/utils";
 import type { LayoutStyle } from "../lib/utils";
 import { iconVars } from "../lib/vars.stylex";
 
@@ -167,7 +172,7 @@ const LEVEL = 10;
 // ---- Illustrations: one exact drawing per case ----------------------------------------------------
 //
 // Each is drawn in its own pixels (96 by 64, never scaled): outlines one pixel wide, surfaces in
-// the system's dither, and one accent where the case has good news. A drawing is not content: a
+// the system's dither, and one solid mark where the case has good news. A drawing is not content: a
 // screen reader does not meet it, and the title says the same thing. Nothing in it moves. In
 // forced colours it is drawn in the text colour.
 
@@ -204,12 +209,9 @@ const illustrationStyles = stylex.create({
     strokeWidth: 1,
     strokeLinejoin: "round",
   },
-  good: {
-    fill: "none",
-    stroke: { default: colors.mintDeep, [media.forcedColors]: "CanvasText" },
-    strokeWidth: 1.5,
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
+  // The done seal: a solid disc in the text's ink, as every done mark is, its tick cut through it.
+  seal: {
+    fill: { default: colors.foreground, [media.forcedColors]: "CanvasText" },
   },
   bad: {
     fill: "none",
@@ -226,6 +228,23 @@ const illustrationStyles = stylex.create({
   },
 });
 
+// What a mask keeps and what it cuts: luminance, not a colour anyone sees.
+const maskStyles = stylex.create({
+  keep: { fill: "oklch(1 0 none)", forcedColorAdjust: "none" },
+  cut: { fill: "oklch(0 0 none)", forcedColorAdjust: "none" },
+  cutLine: {
+    fill: "none",
+    stroke: "oklch(0 0 none)",
+    strokeWidth: 2,
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    forcedColorAdjust: "none",
+  },
+});
+
+/** The done seal: where it stands on the sheet's corner, and the room the sheet leaves round it. */
+const SEAL = { cx: 76.5, cy: 50.5, r: 11, room: 12.5 };
+
 /**
  * At the start edge, each drawing pulled in by the room its own ink leaves at that side of its
  * box, so its outline stands on the words' edge (the room differs per case; right to left, the
@@ -234,7 +253,8 @@ const illustrationStyles = stylex.create({
 const illustrationShift = stylex.create({
   nothing: { marginInlineStart: { default: -18, ":dir(rtl)": -17 } },
   search: { marginInlineStart: { default: -12, ":dir(rtl)": -17 } },
-  done: { marginInlineStart: { default: -18, ":dir(rtl)": -17 } },
+  // Right to left, its start side is the seal's, which stands past the sheet.
+  done: { marginInlineStart: { default: -18, ":dir(rtl)": -8.5 } },
   locked: { marginInlineStart: { default: -18, ":dir(rtl)": -17 } },
   offline: { marginInlineStart: { default: -6, ":dir(rtl)": -6 } },
   broken: { marginInlineStart: { default: -18, ":dir(rtl)": -17 } },
@@ -331,7 +351,8 @@ const Illustration = ({
 }) => {
   const line = stylex.props(illustrationStyles.line);
   const sheet = stylex.props(illustrationStyles.sheet);
-  const good = stylex.props(illustrationStyles.good);
+  // Masks are found by id in the document, so each drawing's own.
+  const mask = useSvgId("empty-");
   return (
     <svg
       aria-hidden="true"
@@ -379,13 +400,59 @@ const Illustration = ({
       )}
       {picture === "done" && (
         <>
-          {/* Every row dealt with: the list ticked through, and one clear tick on it, inside its edge. */}
-          <rect x="18.5" y="6.5" width="60" height="52" rx="6" {...sheet} />
-          <Dots x={25} y={15} width={30} height={6} />
-          <Dots x={25} y={29} width={26} height={6} />
-          <Dots x={25} y={43} width={20} height={6} />
-          <circle cx="64.5" cy="43.5" r="9.5" {...good} />
-          <path d="M60 43.75l3 3 5.5-6.25" {...good} />
+          {/* Every row dealt with: the list, sealed on its corner with the done mark, solid ink with
+              its tick cut through. The sheet keeps clear of the seal, so the seal reads on any ground. */}
+          <defs>
+            <mask
+              id={`${mask}-sheet`}
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="96"
+              height="64"
+            >
+              <rect width="96" height="64" {...stylex.props(maskStyles.keep)} />
+              <circle
+                cx={SEAL.cx}
+                cy={SEAL.cy}
+                r={SEAL.room}
+                {...stylex.props(maskStyles.cut)}
+              />
+            </mask>
+            <mask
+              id={`${mask}-tick`}
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="96"
+              height="64"
+            >
+              <rect width="96" height="64" {...stylex.props(maskStyles.keep)} />
+              <path
+                d="M71.75 50.75l3.25 3.25l6.25-6.75"
+                {...stylex.props(maskStyles.cutLine)}
+              />
+            </mask>
+          </defs>
+          <rect
+            x="18.5"
+            y="6.5"
+            width="60"
+            height="52"
+            rx="6"
+            mask={`url(#${mask}-sheet)`}
+            {...sheet}
+          />
+          <Dots x={25} y={15} width={38} height={6} />
+          <Dots x={25} y={29} width={32} height={6} />
+          <Dots x={25} y={43} width={24} height={6} />
+          <circle
+            cx={SEAL.cx}
+            cy={SEAL.cy}
+            r={SEAL.r}
+            mask={`url(#${mask}-tick)`}
+            {...stylex.props(illustrationStyles.seal)}
+          />
         </>
       )}
       {picture === "locked" && (

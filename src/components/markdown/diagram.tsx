@@ -22,7 +22,7 @@ import {
 } from "../../lib/icons";
 import { focusRing, visuallyHidden } from "../../lib/styles";
 import { colors, font, radius, size, space } from "../../lib/tokens.stylex";
-import { nothing, saveFile } from "../../lib/utils";
+import { nothing, saveFile, useSvgId } from "../../lib/utils";
 import { Button } from "../button";
 import * as Code from "../code-block";
 import {
@@ -499,7 +499,7 @@ export const Diagram = ({
   streaming: boolean;
 }) => {
   const words = useI18n().markdown;
-  const id = `diagram-${useId().replaceAll(/[^\w-]/gu, "")}`;
+  const id = useSvgId("diagram-");
   const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(false);
   // The last drawing, and the code it is of: its SVG, or null for code Pele did not draw, and why.
