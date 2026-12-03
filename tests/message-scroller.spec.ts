@@ -737,3 +737,52 @@ test("at the very top, earlier turns that come in taller than the browser guesse
     page.getByRole("button", { name: /Jump to latest/u })
   ).toBeVisible();
 });
+
+test("reading back, a jump to a row by a script holds that row, though a turn between it and where the reader was opens right after", async ({
+  page,
+}) => {
+  await openExample(page, "message-scroller", "reading-back");
+  const log = theLog(page);
+  await expect(log.getByText(/^Question 16:/u)).toBeAttached();
+  await standAt(page, log, "the turn cut at the top");
+  // In one script: the log stood at Question 11, and the steps of answer 13, under it and over
+  // where the reader was, opened. Then the frame the follower looks at both in.
+  const before = await log.evaluate((node) => {
+    const row = node.querySelector('[data-message-id="10-q"]');
+    node.scrollTop =
+      (row?.getBoundingClientRect().top ?? 0) -
+      node.getBoundingClientRect().top +
+      node.scrollTop;
+    [...node.querySelectorAll("button")]
+      .find((button) => button.textContent?.includes("Steps of answer 13"))
+      ?.click();
+    return row?.getBoundingClientRect().top ?? Number.NaN;
+  });
+  const after = await yOf(log, log.locator('[data-message-id="10-q"]'));
+  expect(Math.round(Math.abs(after - before))).toBeLessThanOrEqual(1);
+});
+
+test("at the very top, the row held taken out of the log, the next earlier turns still leave the turn being read where it was", async ({
+  page,
+}) => {
+  await openExample(page, "message-scroller", "reading-back");
+  const log = theLog(page);
+  await expect(log.getByText(/^Question 16:/u)).toBeAttached();
+  await standAt(page, log, "the very top");
+  const load = page.getByRole("button", { name: "Load earlier messages" });
+  await load.click();
+  await expect(log.getByText(/^Question 6:/u)).toBeAttached();
+  await settled(log);
+  // The row the follower held through that load, Question 11, taken out where it stands.
+  await page.evaluate(() => {
+    window.messageScrollerReadingBack?.remove("10-q");
+  });
+  await expect(log.getByText(/^Question 11:/u)).toHaveCount(0);
+  await settled(log);
+  const answer = log.locator('[data-message-id="10"]');
+  const before = await yOf(log, answer);
+  await load.click();
+  await expect(log.getByText(/^Question 1:/u)).toBeAttached();
+  const after = await yOf(log, answer);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+});
