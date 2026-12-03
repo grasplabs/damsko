@@ -47,6 +47,8 @@ A log that follows its end (`autoScroll`) holds the row being read too, once the
 
 What is being read stays put while it is read back: opening or closing an answer's steps moves nothing above them, in the turn cut at the top as in any other, and earlier turns that come in taller than the browser guessed leave the turn being read where it was.
 
+A row that stands beside what is read, such as a day line or a way to earlier messages, takes `aside`: the log never holds it, so earlier turns that come in under a day line it keeps leave the turn being read where it was, not the day line. It is laid out always, at its own size.
+
 <Stage
   path="message-scroller/reading-back"
   label="Reading back through turns of every height"
