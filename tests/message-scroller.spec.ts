@@ -554,3 +554,186 @@ test("another conversation swapped into the same log is opened afresh: none of i
   });
   await expect.poll(said).toStrictEqual(["1 new message"]);
 });
+
+/** Waits until every row in view is drawn at its own size and nothing moves between two frames. */
+const settled = async (log: Locator) => {
+  await log.evaluate(async (node) => {
+    const read = () => {
+      const box = node.getBoundingClientRect();
+      const rows = [...node.querySelectorAll<HTMLElement>("[data-message-id]")];
+      const inView = rows.filter((row) => {
+        const edges = row.getBoundingClientRect();
+        return edges.bottom > box.top && edges.top < box.bottom;
+      });
+      return {
+        drawn: inView.every((row) =>
+          row.checkVisibility({ contentVisibilityAuto: true })
+        ),
+        at: `${node.scrollTop}:${rows.map((row) => row.getBoundingClientRect().top).join(",")}`,
+      };
+    };
+    let last = read();
+    for (;;) {
+      const next = Promise.withResolvers<number>();
+      requestAnimationFrame(next.resolve);
+      // oxlint-disable-next-line no-await-in-loop -- a frame at a time, until nothing moves
+      await next.promise;
+      const now = read();
+      if (now.drawn && now.at === last.at) {
+        return;
+      }
+      last = now;
+    }
+  });
+};
+
+/** Where a spec stands the log while it reads back. */
+type Standing =
+  | "the turn cut at the top"
+  | "a turn that starts in view"
+  | "a turn taller than the view"
+  | "the very top";
+
+/**
+ * Lets go of the end with a key up (any engine's), then stands the log as `where` says, and
+ * waits until it has settled (`settled`).
+ */
+const standAt = async (page: Page, log: Locator, where: Standing) => {
+  await log.focus();
+  await page.keyboard.press("PageUp");
+  await expect(
+    page.getByRole("button", { name: /Jump to latest/u })
+  ).toBeVisible();
+  // A key's scroll glides in Firefox: the log is stood elsewhere once it has stopped.
+  let was = await topOf(log);
+  await expect
+    .poll(async () => {
+      const now = await topOf(log);
+      const still = now === was;
+      was = now;
+      return still;
+    })
+    .toBe(true);
+  // The row first brought into view, so the browser draws it at its own size (rows out of view
+  // stand at its guess, content-visibility), then the log stood exactly, until it stands still.
+  await log.evaluate((node, standing) => {
+    const answer: Record<Standing, string> = {
+      "the turn cut at the top": "13",
+      "a turn that starts in view": "12",
+      "a turn taller than the view": "11",
+      "the very top": "10-q",
+    };
+    node
+      .querySelector(`[data-message-id="${answer[standing]}"]`)
+      ?.scrollIntoView({ block: "center" });
+  }, where);
+  await settled(log);
+  for (const _ of [1, 2, 3]) {
+    // oxlint-disable-next-line no-await-in-loop -- once the stand before has settled
+    await log.evaluate((node, standing) => {
+      const offset = (element: Element | null | undefined) =>
+        (element?.getBoundingClientRect().top ?? 0) -
+        node.getBoundingClientRect().top +
+        node.scrollTop;
+      const control = (answer: number) =>
+        [...node.querySelectorAll("button")].find((button) =>
+          button.textContent?.includes(`Steps of answer ${answer}`)
+        );
+      const tops: Record<Standing, () => number> = {
+        // The answer's top above the view, its steps' control in it, below the room the log
+        // keeps at its top (scroll-padding), where a focused control would be scrolled out of.
+        "the turn cut at the top": () => offset(control(14)) - 120,
+        // The answer starting in the view, below the turn cut at the top.
+        "a turn that starts in view": () =>
+          offset(node.querySelector('[data-message-id="12"]')) - 20,
+        // An answer taller than the view, its steps' control in the view's middle.
+        "a turn taller than the view": () =>
+          offset(control(12)) - node.clientHeight / 2,
+        "the very top": () => 0,
+      };
+      node.scrollTop = tops[standing]();
+    }, where);
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await settled(log);
+  }
+};
+
+/** Where `control` stands, once the log has settled. */
+const yOf = async (log: Locator, control: Locator) => {
+  await settled(log);
+  const box = await control.boundingBox();
+  return box?.y ?? Number.NaN;
+};
+
+for (const where of [
+  "the turn cut at the top",
+  "a turn that starts in view",
+  "a turn taller than the view",
+] as const) {
+  test(`reading back, opening and closing an answer's steps in ${where} keeps the control where it was pressed`, async ({
+    page,
+  }) => {
+    await openExample(page, "message-scroller", "reading-back");
+    const log = theLog(page);
+    await expect(log.getByText(/^Question 16:/u)).toBeAttached();
+    await standAt(page, log, where);
+    const answer = {
+      "the turn cut at the top": 14,
+      "a turn that starts in view": 13,
+      "a turn taller than the view": 12,
+    }[where];
+    const control = log.getByRole("button", {
+      name: `Steps of answer ${answer}`,
+    });
+    // In the log's view, wholly (the log, not the page, is what scrolls).
+    await expect
+      .poll(
+        async () =>
+          await log.evaluate((node, name) => {
+            const button = [...node.querySelectorAll("button")].find((each) =>
+              each.textContent?.includes(name)
+            );
+            const box = node.getBoundingClientRect();
+            const edges = button?.getBoundingClientRect();
+            return (
+              edges !== undefined &&
+              edges.top >= box.top &&
+              edges.bottom <= box.bottom
+            );
+          }, `Steps of answer ${answer}`)
+      )
+      .toBe(true);
+    const before = await yOf(log, control);
+    // A click alone: Playwright's own click first scrolls the control to where it likes it.
+    await control.dispatchEvent("click");
+    await expect(control).toHaveAttribute("aria-expanded", "true");
+    const opened = await yOf(log, control);
+    await control.dispatchEvent("click");
+    await expect(control).toHaveAttribute("aria-expanded", "false");
+    const closed = await yOf(log, control);
+    expect({
+      opened: Math.round(Math.abs(opened - before)) <= 1 ? 0 : opened - before,
+      closed: Math.round(Math.abs(closed - before)) <= 1 ? 0 : closed - before,
+    }).toStrictEqual({ opened: 0, closed: 0 });
+  });
+}
+
+test("at the very top, earlier turns that come in taller than the browser guessed leave the turn being read where it was", async ({
+  page,
+}) => {
+  await openExample(page, "message-scroller", "reading-back");
+  const log = theLog(page);
+  await expect(log.getByText(/^Question 16:/u)).toBeAttached();
+  await standAt(page, log, "the very top");
+  const read = log.getByText(/^Question 11:/u);
+  await expect(read).toBeInViewport();
+  const before = await yOf(log, read);
+  await page.getByRole("button", { name: "Load earlier messages" }).click();
+  await expect(log.getByText(/^Question 6:/u)).toBeAttached();
+  const after = await yOf(log, read);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  // It has not gone back to following the end.
+  await expect(
+    page.getByRole("button", { name: /Jump to latest/u })
+  ).toBeVisible();
+});
