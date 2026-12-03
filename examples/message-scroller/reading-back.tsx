@@ -16,16 +16,23 @@ import {
 } from "@grasp-os/ui/components/message-scroller";
 import { size, space } from "@grasp-os/ui/lib/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { frame } from "./frame";
 import { StandInMessage } from "./stand-in";
+
+declare global {
+  interface Window {
+    /** For a spec (tests/message-scroller.spec.ts): takes a row out, as a chat drops one. */
+    messageScrollerReadingBack?: { remove: (messageId: string) => void };
+  }
+}
 
 // Turns of every height, as a chat's are: each answer with its steps folded under it, one taller
 // than the view, and earlier ones that come in taller than the browser guesses a row it has not
 // drawn yet. Reading back, what you read stays put: opening or closing an answer's steps moves
 // nothing above them, and earlier turns loading at the very top leave the turn you were on where
-// it was.
+// it was. A spec takes a row out through `window.messageScrollerReadingBack`, as a chat drops one.
 
 const words = (n: number) =>
   Array.from(
@@ -84,6 +91,17 @@ const Answer = ({ turn }: { turn: Turn }) => (
 
 export default function MessageScrollerReadingBack() {
   const [first, setFirst] = useState(10);
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    window.messageScrollerReadingBack = {
+      remove: (messageId) => {
+        setRemoved((was) => new Set([...was, messageId]));
+      },
+    };
+    return () => {
+      delete window.messageScrollerReadingBack;
+    };
+  }, []);
   const turns = turnsFrom(first, 16 - first);
   return (
     <div {...stylex.props(layout.column)}>
@@ -102,24 +120,26 @@ export default function MessageScrollerReadingBack() {
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation with the assistant">
               <MessageScrollerContent>
-                {turns.flatMap((turn) => [
-                  <MessageScrollerItem
-                    key={`${turn.id}-q`}
-                    messageId={`${turn.id}-q`}
-                    scrollAnchor
-                  >
-                    <StandInMessage
-                      turn={{
-                        id: `${turn.id}-q`,
-                        role: "user",
-                        text: turn.question,
-                      }}
-                    />
-                  </MessageScrollerItem>,
-                  <MessageScrollerItem key={turn.id} messageId={turn.id}>
-                    <Answer turn={turn} />
-                  </MessageScrollerItem>,
-                ])}
+                {turns.flatMap((turn) =>
+                  [
+                    <MessageScrollerItem
+                      key={`${turn.id}-q`}
+                      messageId={`${turn.id}-q`}
+                      scrollAnchor
+                    >
+                      <StandInMessage
+                        turn={{
+                          id: `${turn.id}-q`,
+                          role: "user",
+                          text: turn.question,
+                        }}
+                      />
+                    </MessageScrollerItem>,
+                    <MessageScrollerItem key={turn.id} messageId={turn.id}>
+                      <Answer turn={turn} />
+                    </MessageScrollerItem>,
+                  ].filter((row) => !removed.has(String(row.key)))
+                )}
               </MessageScrollerContent>
             </MessageScrollerViewport>
             <MessageScrollerButton />

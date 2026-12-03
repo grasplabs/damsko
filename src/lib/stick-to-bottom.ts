@@ -277,6 +277,10 @@ export const createStickToBottom = ({
       return;
     }
     if (Math.abs(element.scrollTop - held) < 1) {
+      // The row held left the log (drawn again, taken out): another is noted at once.
+      if (pinned === undefined || !element.contains(pinned.row)) {
+        pin(element);
+      }
       return;
     }
     if (restored) {
