@@ -233,11 +233,6 @@ export const createStickToBottom = ({
   // a hold took a row just drawn above, still at its estimated size, and its measuring then moved
   // the reader.
   let held: number | undefined;
-  // Whether that hold was put back already: Chromium undid a hold written just after a wheel's
-  // scroll, its own thread's scroll arriving after it with no scroll event, and the reader lost
-  // their place by the whole page. Any scroll that is told (the reader's, a page's own, the
-  // browser's) notes the row in view afresh instead (`scrolled`).
-  let restored = false;
   // Released, whether the reader has left the end since: only coming back to it follows again, so
   // a key up pressed at the end does not follow again on its first step.
   let left = false;
@@ -268,27 +263,18 @@ export const createStickToBottom = ({
   };
 
   /**
-   * The row in view noted afresh, unless the scroll stands where the follower's own hold left it;
-   * moved from there with no scroll told, the hold is put back, once.
+   * The row in view noted afresh, unless the scroll stands where the follower's own hold left it
+   * and the row it held is still in the log.
    */
   const note = (element: HTMLElement) => {
-    if (held === undefined) {
+    const kept =
+      held !== undefined &&
+      Math.abs(element.scrollTop - held) < 1 &&
+      pinned !== undefined &&
+      element.contains(pinned.row);
+    if (!kept) {
       pin(element);
-      return;
     }
-    if (Math.abs(element.scrollTop - held) < 1) {
-      // The row held left the log (drawn again, taken out): another is noted at once.
-      if (pinned === undefined || !element.contains(pinned.row)) {
-        pin(element);
-      }
-      return;
-    }
-    if (restored) {
-      pin(element);
-      return;
-    }
-    restored = true;
-    element.scrollTop = held;
   };
 
   /**
@@ -308,7 +294,6 @@ export const createStickToBottom = ({
     }
     element.scrollTop += moved;
     held = element.scrollTop;
-    restored = false;
     return true;
   };
 
@@ -346,11 +331,8 @@ export const createStickToBottom = ({
       } else {
         left ||= end - top > threshold;
         // A row above that changed size since it was noted is undone first (its resize may not
-        // have been reported yet), and looked at again next frame, to put it back if something
-        // undid it (`note`); else the row now first in view is noted.
-        if (hold(element)) {
-          frame = requestAnimationFrame(tick);
-        } else {
+        // have been reported yet); else the row now first in view is noted.
+        if (!hold(element)) {
           note(element);
         }
       }
@@ -414,9 +396,7 @@ export const createStickToBottom = ({
         changed = performance.now();
         if (!state.following) {
           left ||= endOf(element) - element.scrollTop > threshold;
-          if (hold(element)) {
-            soon();
-          } else {
+          if (!hold(element)) {
             note(element);
           }
         } else if (reduced?.matches === true) {
