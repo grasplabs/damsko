@@ -786,3 +786,27 @@ test("at the very top, the row held taken out of the log, the next earlier turns
   const after = await yOf(log, answer);
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
 });
+
+test("at the very top, earlier turns of its day that come in under the day line leave the turn being read where it was, not the day line", async ({
+  page,
+}) => {
+  await openExample(page, "message-scroller", "reading-back");
+  const log = theLog(page);
+  await expect(log.getByText(/^Question 16:/u)).toBeAttached();
+  await standAt(page, log, "the very top");
+  // The day line first in view, over the turn being read.
+  const day = log.locator('[data-message-id="day"]');
+  await expect(day).toBeInViewport();
+  const read = log.getByText(/^Question 11:/u);
+  const before = await yOf(log, read);
+  await page.getByRole("button", { name: "Load earlier messages" }).click();
+  await expect(log.getByText(/^Question 6:/u)).toBeAttached();
+  const after = await yOf(log, read);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  // The day line is still first, over the turns that came in, now above the view.
+  await expect(day).not.toBeInViewport();
+  await expect(log.locator("[data-message-id]").first()).toHaveAttribute(
+    "data-message-id",
+    "day"
+  );
+});

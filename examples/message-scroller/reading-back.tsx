@@ -6,6 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@grasp-os/ui/components/collapsible";
+import { Marker, MarkerContent } from "@grasp-os/ui/components/marker";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -30,9 +31,11 @@ declare global {
 
 // Turns of every height, as a chat's are: each answer with its steps folded under it, one taller
 // than the view, and earlier ones that come in taller than the browser guesses a row it has not
-// drawn yet. Reading back, what you read stays put: opening or closing an answer's steps moves
-// nothing above them, and earlier turns loading at the very top leave the turn you were on where
-// it was. A spec takes a row out through `window.messageScrollerReadingBack`, as a chat drops one.
+// drawn yet; the day over the first, a row beside what is read (`aside`), which earlier turns of
+// its day come in under. Reading back, what you read stays put: opening or closing an answer's
+// steps moves nothing above them, and earlier turns loading at the very top leave the turn you
+// were on where it was. A spec takes a row out through `window.messageScrollerReadingBack`, as a
+// chat drops one.
 
 const words = (n: number) =>
   Array.from(
@@ -120,6 +123,11 @@ export default function MessageScrollerReadingBack() {
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation with the assistant">
               <MessageScrollerContent>
+                <MessageScrollerItem key="day" messageId="day" aside>
+                  <Marker variant="separator">
+                    <MarkerContent>Today</MarkerContent>
+                  </Marker>
+                </MessageScrollerItem>
                 {turns.flatMap((turn) =>
                   [
                     <MessageScrollerItem
