@@ -3,7 +3,8 @@
 // round in right-to-left text as the house set's arrows do.
 //
 //   pnpm exec vp test scripts/icons.test.tsx
-import { ArrowRight03Icon, Briefcase01Icon } from "@hugeicons/core-free-icons";
+import ArrowRight03Icon from "@hugeicons/core-free-icons/ArrowRight03Icon";
+import Briefcase01Icon from "@hugeicons/core-free-icons/Briefcase01Icon";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 

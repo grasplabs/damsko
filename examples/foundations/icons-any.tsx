@@ -1,13 +1,11 @@
 import { Button } from "@grasp-os/ui/components/button";
 import { directional, Icon } from "@grasp-os/ui/lib/icons";
 import { font, media, space } from "@grasp-os/ui/lib/tokens.stylex";
-import {
-  ArrowRight03Icon,
-  Briefcase01Icon,
-  FloppyDiskIcon,
-  HelpCircleIcon,
-  Plug01Icon,
-} from "@hugeicons/core-free-icons";
+import ArrowRight03Icon from "@hugeicons/core-free-icons/ArrowRight03Icon";
+import Briefcase01Icon from "@hugeicons/core-free-icons/Briefcase01Icon";
+import FloppyDiskIcon from "@hugeicons/core-free-icons/FloppyDiskIcon";
+import HelpCircleIcon from "@hugeicons/core-free-icons/HelpCircleIcon";
+import Plug01Icon from "@hugeicons/core-free-icons/Plug01Icon";
 // Icons, scene: a drawing the house set does not hold. The product imports it from Hugeicons, the
 // package lib/icons draws from, and draws it through the same Icon: the holder's size, stroke and
 // colour, like any icon of the set. An arrow is marked directional where it is named, so it turns

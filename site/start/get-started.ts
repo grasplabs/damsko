@@ -257,7 +257,7 @@ const firstApp = [
   'import { Button } from "@grasp-os/ui/components/button";',
   'import { CodeBlock, CodeBlockContent } from "@grasp-os/ui/components/code-block";',
   'import { Icon } from "@grasp-os/ui/lib/icons";',
-  'import { FloppyDiskIcon } from "@hugeicons/core-free-icons";',
+  'import FloppyDiskIcon from "@hugeicons/core-free-icons/FloppyDiskIcon";',
   "",
   "export default function App() {",
   "  return (",
