@@ -22,7 +22,8 @@ const data = [
   { month: "Jun", opened: 66, closed: 72 },
 ];
 
-// Two lines named under the chart: ChartLegend lists each series by its name in the config.
+// Two lines named under the chart: ChartLegend lists each series by its name in the config,
+// beside a swatch drawn as its line is: opened as the peer, dashed and violet.
 export default function ChartLegendExample() {
   return (
     <ChartContainer
@@ -37,7 +38,7 @@ export default function ChartLegendExample() {
       <ChartGrid />
       <ChartXAxis />
       <ChartYAxis />
-      <ChartLine dataKey="opened" variant="dashed" />
+      <ChartLine dataKey="opened" variant="peer" />
       <ChartLine dataKey="closed" />
       <ChartTooltip sortOrder="descending" />
       <ChartLegend />

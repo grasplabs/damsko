@@ -133,7 +133,7 @@ Several `ChartLine`s share one chart. Each takes a `variant` (`solid`, `dashed`,
 
 ## With a legend
 
-`ChartLegend` names each series under the chart, by its name in the config, beside a swatch of the line.
+`ChartLegend` names each series under the chart, by its name in the config, beside a swatch of the line: a peer line's swatch is dashed in its colour, as the line is.
 
 <Stage path="chart/legend" label="With a legend" />
 
@@ -142,6 +142,12 @@ Several `ChartLine`s share one chart. Each takes a `variant` (`solid`, `dashed`,
 `variant="muted"` draws the earlier period muted, thinner and dashed, under the value.
 
 <Stage path="chart/lines-compare" label="This period against last" />
+
+## Two services side by side
+
+`variant="peer"` draws a second series of the same kind beside the value, such as two services' time to answer: long dashed, and in the peer colour (`chart-peer`, violet). The dash tells it from the value in every mode, forced colours and print included, and the hue tells it at a glance where there is colour; it is named at its end as every line is, and a legend draws its swatch dashed too. An earlier period stays `muted`. `ticks` on `ChartXAxis` names just the points you give, each shown; each must be one of the data's x values, or it is dropped. Here each day's first hour is named.
+
+<Stage path="chart/lines-peer" label="Two services side by side" />
 
 ## A ring
 
