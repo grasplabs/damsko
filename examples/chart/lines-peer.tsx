@@ -17,7 +17,7 @@ const days = ["Mon 1", "Tue 2", "Wed 3", "Thu 4", "Fri 5"];
 const hours = ["00:00", "06:00", "12:00", "18:00"];
 
 // How long Contoso's shop and its stock service took to answer, every six hours for five days, in
-// milliseconds. The shop is the value; the stock service is its peer, in its own colour, and each
+// milliseconds. The shop is the value; the stock service is its peer, dashed and violet, and each
 // is named at its end. The axis names each day at its first hour.
 const shop = [
   182, 214, 268, 231, 176, 209, 274, 236, 188, 221, 296, 247, 179, 205, 261,

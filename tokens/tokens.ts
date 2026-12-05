@@ -4022,7 +4022,7 @@ export const groups: TokenGroup[] = [
             category: "colors",
             value: "oklch(0.52 0.15 300)",
             dark: "oklch(0.76 0.12 300)",
-            use: "A second series beside the value, its peer (another service, another region): told from the value by hue, violet, which stays apart from the mint for colour-blind readers and from the status colours, and holds 3:1 against the ground.",
+            use: "A second series of the same kind beside the value (another service, another region), drawn dashed in it: violet, told from the mint value by hue as well as by its dash, and 3:1 or more against every ground.",
           },
           {
             name: "chart-2",

@@ -90,17 +90,6 @@ test("hovering a point shows its tooltip with each series, highest first when as
   );
 });
 
-test("a legend names each series under the chart", async ({ page }) => {
-  await openExample(page, "chart", "legend");
-  const figure = page.getByRole("figure", {
-    name: "Tickets opened and closed by month",
-  });
-  const items = figure.getByRole("listitem");
-  await expect(items).toHaveCount(2);
-  await expect(items.filter({ hasText: "Opened" })).toBeVisible();
-  await expect(items.filter({ hasText: "Closed" })).toBeVisible();
-});
-
 test("bars across are a list of names and values, largest first", async ({
   page,
 }) => {
@@ -399,6 +388,27 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+test("a legend names each series under the chart, a peer line's swatch dashed in its colour", async ({
+  page,
+}) => {
+  await openExample(page, "chart", "legend");
+  const figure = page.getByRole("figure", {
+    name: "Tickets opened and closed by month",
+  });
+  const items = figure.getByRole("listitem");
+  await expect(items).toHaveCount(2);
+  await expect(items.filter({ hasText: "Opened" })).toBeVisible();
+  await expect(items.filter({ hasText: "Closed" })).toBeVisible();
+  const swatch = items
+    .filter({ hasText: "Opened" })
+    .locator("[aria-hidden='true']");
+  const image = await swatch.evaluate(
+    (node) => getComputedStyle(node).backgroundImage
+  );
+  expect(image).toContain("repeating-linear-gradient");
+  expect(image).toContain(await tokenColour(page, "chart-peer"));
+});
+
 for (const theme of ["light", "dark"] as const) {
   test(`a peer line is drawn in the peer colour beside the value, each named at its end (${theme})`, async ({
     page,
@@ -419,6 +429,13 @@ for (const theme of ["light", "dark"] as const) {
         .evaluate((line) => getComputedStyle(line).stroke);
     expect(await strokeOf("solid")).toBe(value);
     expect(await strokeOf("peer")).toBe(peer);
+    // Told apart by its dash as well, so never by colour alone.
+    const dashOf = async (variant: string): Promise<string | null> =>
+      await figure
+        .locator(`[data-slot='chart-line'][data-variant='${variant}']`)
+        .getAttribute("stroke-dasharray");
+    expect(await dashOf("solid")).toBeNull();
+    expect(await dashOf("peer")).toBe("9 4");
   });
 }
 
