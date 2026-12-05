@@ -143,6 +143,12 @@ Several `ChartLine`s share one chart. Each takes a `variant` (`solid`, `dashed`,
 
 <Stage path="chart/lines-compare" label="This period against last" />
 
+## Two services side by side
+
+`variant="peer"` draws a second series beside the value in its own colour, the peer colour (`chart-peer`): violet, told from the value's green by readers who see colour differently too, and named at its end as every line is. Use it for two things of one kind, such as two services' time to answer; an earlier period stays `muted`. `ticks` on `ChartXAxis` names just the points you give, each shown: here each day's first hour.
+
+<Stage path="chart/lines-peer" label="Two services side by side" />
+
 ## A ring
 
 `ChartPie` shows the parts of a whole round a ring, the total in its centre with one line of words (`caption`). Each part is a series in the config, in order from twelve o'clock, with a clear gap between. The names live in a quiet list beside the ring (under it on a narrow chart), never hung round it. Hover or focus a part and it lifts a little while the centre says it.

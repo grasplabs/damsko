@@ -4018,6 +4018,13 @@ export const groups: TokenGroup[] = [
             use: "A comparison drawn as a bar: last year's beside this year's.",
           },
           {
+            name: "chart-peer",
+            category: "colors",
+            value: "oklch(0.52 0.15 300)",
+            dark: "oklch(0.76 0.12 300)",
+            use: "A second series beside the value, its peer (another service, another region): told from the value by hue, violet, which stays apart from the mint for colour-blind readers and from the status colours, and holds 3:1 against the ground.",
+          },
+          {
             name: "chart-2",
             category: "colors",
             value: "oklch(0.43 0.078 175)",
@@ -4976,13 +4983,14 @@ export const contrastPairs: ContrastPair[] = [
       text,
     })
   ),
-  // A ring's tones against every ground: each part is a mark of its own.
-  ...["chart-2", "chart-3", "chart-4", "chart-5"].flatMap((text) =>
-    ["background", "muted", "card"].map((on): ContrastPair => ({
-      kind: "ui",
-      on,
-      text,
-    }))
+  // A ring's tones and the peer line against every ground: each is a mark of its own.
+  ...["chart-2", "chart-3", "chart-4", "chart-5", "chart-peer"].flatMap(
+    (text) =>
+      ["background", "muted", "card"].map((on): ContrastPair => ({
+        kind: "ui",
+        on,
+        text,
+      }))
   ),
   // A chart's value line and bar cap against every ground.
   ...["background", "muted", "card"].map((on): ContrastPair => ({
