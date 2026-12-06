@@ -17,11 +17,11 @@ The parts: a SidebarProvider holds whether it is open and the row it stands in, 
 
 <Stage path="sidebar/basic" label="Basic usage" />
 
-## Off the canvas
+## Folded away
 
-The default, `collapsible="offcanvas"`: folded, it slides out past its side, the page takes the width and nothing in it is a tab stop. `keyboardShortcut` changes the keys, `false` turns them off.
+The default, `collapsible="offcanvas"`: folded, it stays where it stands and the page glides over it, its edge moving on the house curve while the sidebar fades under it; the page takes the width and nothing in the sidebar is a tab stop. Opened, the page glides back off it. With reduced motion it is folded or open at once. Whatever stands beside the sidebar in the provider's row lies over it as it folds, a product's own panels too. `keyboardShortcut` changes the keys, `false` turns them off.
 
-<Stage path="sidebar/collapsible" label="Off the canvas" />
+<Stage path="sidebar/collapsible" label="Folded away" />
 
 ## Folded to its icons
 
@@ -223,7 +223,7 @@ Use a level for a different area with its own navigation; the pages within one p
       group: "Folding",
       key: "Focus",
       value:
-        "Folded off the canvas while focus is inside, focus goes to the trigger still in reach; opened from a trigger that then goes (one in the page's bar shown only while the sidebar is away), to the sidebar's own trigger, else its current row.",
+        "Folded away while focus is inside, focus goes to the trigger still in reach; opened from a trigger that then goes (one in the page's bar shown only while the sidebar is away), to the sidebar's own trigger, else its current row.",
     },
     {
       group: "Phone",

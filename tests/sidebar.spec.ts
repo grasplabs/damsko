@@ -803,6 +803,182 @@ test("it folds away whole by default, and the trigger in the page brings it back
   await expect(sidebar.getByRole("link", { name: "Chat" })).toBeVisible();
 });
 
+/** Where an element stands now, drawn or not: its start and end along the row. */
+const spanOf = async (element: Locator) =>
+  await element.evaluate((node) => {
+    const { left, right } = node.getBoundingClientRect();
+    return { left, right };
+  });
+
+/** Every motion on the page held halfway through, so a spec reads the fold as a person sees it then. */
+const holdHalfway = async (page: Page): Promise<number> =>
+  await page.evaluate(() => {
+    const running = document.getAnimations();
+    for (const animation of running) {
+      const { duration, delay } = animation.effect?.getComputedTiming() ?? {};
+      animation.pause();
+      animation.currentTime =
+        (typeof delay === "number" ? delay : 0) +
+        (typeof duration === "number" ? duration : 0) / 2;
+    }
+    return running.length;
+  });
+
+/** What moves in the sidebar's row now: its transitions and animations, a colour easing aside. */
+const movingIn = async (page: Page): Promise<string[]> =>
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .map((animation) =>
+        animation instanceof CSSTransition
+          ? animation.transitionProperty
+          : animation.id
+      )
+      .filter((name) => !/color/u.test(name))
+  );
+
+/**
+ * How far the sidebar's content has gone from where it stood, towards its own side (negative) or
+ * away from it: as it fades under the page it drifts a little towards its side, never with the page.
+ */
+const driftOf = (
+  now: { left: number },
+  was: { left: number },
+  towardsLeft: boolean
+) => (towardsLeft ? now.left - was.left : was.left - now.left);
+
+/** The most the sidebar's content drifts as it fades: a small step, the space-2 token. */
+const DRIFT = 8;
+
+const finishMotion = async (page: Page): Promise<void> => {
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) {
+      animation.finish();
+    }
+  });
+};
+
+/** Which landmark the point at `x`, halfway down `within`, belongs to: the page or the sidebar. */
+const onTopAt = async (within: Locator, x: number) =>
+  await within.evaluate((node, at) => {
+    const { top, bottom } = node.getBoundingClientRect();
+    const found = document.elementFromPoint(at, (top + bottom) / 2);
+    if (
+      found?.closest("main") !== null &&
+      found?.closest("main") !== undefined
+    ) {
+      return "page";
+    }
+    return found?.closest("aside") === null ? "neither" : "sidebar";
+  }, x);
+
+test("folding, the sidebar stays where it stands and the page glides over it; opening, the page glides back off it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "collapsible");
+  const trigger = triggerOf(page);
+  const nav = sidebarOf(page).getByRole("navigation", { name: "Main" });
+  const main = page.getByRole("main");
+  const open = {
+    side: await spanOf(sidebarOf(page)),
+    nav: await spanOf(nav),
+    main: await spanOf(main),
+  };
+
+  await trigger.click();
+  expect(await holdHalfway(page)).toBeGreaterThan(0);
+  const half = await spanOf(main);
+  // The page's start is on its way, its end where it was; the sidebar stays (its content drifting
+  // a little towards its side as it fades), and where the page has reached, the page is on top.
+  expect(half.left).toBeLessThan(open.main.left);
+  expect(half.left).toBeGreaterThan(open.side.left);
+  expect(half.right).toBe(open.main.right);
+  const drift = driftOf(await spanOf(nav), open.nav, true);
+  expect(drift).toBeLessThan(0);
+  expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+  expect(await onTopAt(main, half.left + 8)).toBe("page");
+  expect(await onTopAt(main, half.left - 8)).toBe("sidebar");
+
+  await finishMotion(page);
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toBeHidden();
+  const folded = await spanOf(main);
+  expect(folded.left).toBe(open.side.left);
+
+  await trigger.click();
+  expect(await holdHalfway(page)).toBeGreaterThan(0);
+  const back = await spanOf(main);
+  expect(back.left).toBeGreaterThan(open.side.left);
+  expect(back.left).toBeLessThan(open.main.left);
+  // Uncovered again, the sidebar is there to be seen under the page's edge.
+  await expect(nav).toBeVisible();
+  expect(await onTopAt(main, back.left - 8)).toBe("sidebar");
+
+  await finishMotion(page);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(await spanOf(main)).toEqual(open.main);
+});
+
+test("at the end, and right to left, the sidebar stays at its side as the page glides over it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "side");
+  const nav = sidebarOf(page).getByRole("navigation", { name: "Main" });
+  const main = page.getByRole("main");
+  const open = { nav: await spanOf(nav), main: await spanOf(main) };
+  expect(open.nav.left).toBeGreaterThan(open.main.left);
+
+  await triggerOf(page).click();
+  await holdHalfway(page);
+  const half = await spanOf(main);
+  expect(half.left).toBe(open.main.left);
+  expect(half.right).toBeGreaterThan(open.main.right);
+  const drift = driftOf(await spanOf(nav), open.nav, false);
+  expect(drift).toBeLessThan(0);
+  expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+  expect(await onTopAt(main, half.right - 8)).toBe("page");
+  await finishMotion(page);
+
+  // Right to left, the start is on the right: it stays there as the page comes over it.
+  await openExample(page, "sidebar", "collapsible");
+  await page.evaluate(() => {
+    document.documentElement.dir = "rtl";
+  });
+  const rtlNav = sidebarOf(page).getByRole("navigation", { name: "Main" });
+  const rtlOpen = { nav: await spanOf(rtlNav), main: await spanOf(main) };
+  expect(rtlOpen.nav.left).toBeGreaterThan(rtlOpen.main.left);
+  await triggerOf(page).click();
+  await holdHalfway(page);
+  const rtlHalf = await spanOf(main);
+  expect(rtlHalf.right).toBeGreaterThan(rtlOpen.main.right);
+  const rtlDrift = driftOf(await spanOf(rtlNav), rtlOpen.nav, false);
+  expect(rtlDrift).toBeLessThan(0);
+  expect(rtlDrift).toBeGreaterThanOrEqual(-DRIFT);
+  expect(await onTopAt(main, rtlHalf.right - 8)).toBe("page");
+});
+
+test("with reduced motion it folds and opens at once: nothing glides or fades", async ({
+  page,
+}) => {
+  await openExample(page, "sidebar", "collapsible");
+  const trigger = triggerOf(page);
+  const main = page.getByRole("main");
+  const nav = sidebarOf(page).getByRole("navigation", { name: "Main" });
+  const { left: start } = await spanOf(sidebarOf(page));
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(await movingIn(page)).toEqual([]);
+  const folded = await spanOf(main);
+  expect(folded.left).toBe(start);
+  await expect(nav).toBeHidden();
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(await movingIn(page)).toEqual([]);
+  await expect(nav).toBeVisible();
+});
+
 test("the keyboard's ring shows on a row, a nested row and the head's buttons, whole", async ({
   page,
 }) => {

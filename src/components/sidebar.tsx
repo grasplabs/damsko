@@ -28,7 +28,9 @@
 //
 // It stands in the page's flow, never fixed to the window, so it lives in any frame: an aside
 // named by the I18nProvider's `sidebar.name`, its content a navigation named `sidebar.main`.
-// It folds away whole, off the canvas; `collapsible="icon"` folds it down to its icons instead,
+// It folds away whole: it stays where it stands and the page glides over it, the page's edge moving
+// on the house curve while the sidebar fades under it (at once with reduced motion);
+// `collapsible="icon"` folds it down to its icons instead,
 // where each row's words show in a tooltip. A row's words longer than the row end in an ellipsis,
 // and its tooltip shows them whole. Under the lg breakpoint it is a Sheet from its side, which
 // holds Tab inside and gives focus back to the trigger. Cmd+B on a Mac, Ctrl+B elsewhere, folds and
@@ -146,13 +148,23 @@ const SQUARE_PADDING = `calc((${ROW} - ${ICON}) / 2)`;
 // in it, nested inside.
 const SEGMENT_INSET = "2px";
 const SEGMENT_CORNER = `calc(min(${radius.xl}, calc((${ACTION} + 2 * ${SEGMENT_INSET}) / 2)) - ${SEGMENT_INSET})`;
-// The sidebar's state as its parts read it: one that folds to its icons, folded off the canvas,
-// and folded to its icons. Each a function the compiler calls, as it reads the styles: a call of
-// `stylex.when` itself has no value when the page runs.
+// The sidebar's state as its parts read it: one that folds to its icons, folded (either way), and
+// folded away under the page, on the start side or the end side. Each a function the compiler
+// calls, as it reads the styles: a call of `stylex.when` itself has no value when the page runs.
 const iconSidebar = () =>
   stylex.when.ancestor('[data-collapsible="icon"]', sidebarMarker);
 const folded = () =>
   stylex.when.ancestor('[data-state="collapsed"]', sidebarMarker);
+const awayAtStart = () =>
+  stylex.when.ancestor(
+    '[data-state="collapsed"][data-collapsible="offcanvas"][data-side="start"]',
+    sidebarMarker
+  );
+const awayAtEnd = () =>
+  stylex.when.ancestor(
+    '[data-state="collapsed"][data-collapsible="offcanvas"][data-side="end"]',
+    sidebarMarker
+  );
 // A row with an action of its own (SidebarMenuAction): while the pointer is anywhere on it, and
 // while the action's menu is open, the row keeps its hover and the action takes the ink, as the
 // original's row and its dots. A row holding a nested list does not light up from a nested row.
@@ -173,7 +185,7 @@ const onRail = () =>
     '[data-state="collapsed"][data-collapsible="icon"]',
     sidebarMarker
   );
-// The aside's width: the sidebar's, none folded off the canvas, `rail` folded to its icons.
+// The aside's width: the sidebar's, none folded away, `rail` folded to its icons.
 const asideWidth = (rail: string) => ({
   default: size.sidebarWidth,
   ':is([data-state="collapsed"][data-collapsible="offcanvas"])': 0,
@@ -202,9 +214,12 @@ const fromStart = stylex.keyframes({
 
 const styles = stylex.create({
   // The row the sidebar and the page stand in: the window's height unless the frame sets its own.
-  // What slides off the canvas is cut at its edges. Under an inset page, the sidebar's ground.
+  // A stacking context of its own, so the sidebar can be its lowest layer: whatever stands beside it
+  // (the page, or a product's own panels) lies over it as it folds. Under an inset page, the
+  // sidebar's ground.
   wrapper: {
     display: "flex",
+    isolation: "isolate",
     width: "100%",
     minHeight: "100svh",
     overflowX: "clip",
@@ -214,16 +229,25 @@ const styles = stylex.create({
     },
   },
 
-  // The aside holds its room in the row; its width follows the fold.
+  // The aside holds its room in the row; its width follows the fold. Folding away, it gives its room
+  // to the page, whose edge glides over the panel, which stays where it stands, under the page (the
+  // row's lowest layer): the page's full length, as a sheet comes in. Folding to its icons, it
+  // narrows to the rail.
   aside: {
     position: "relative",
+    zIndex: -1,
     display: { default: "flex", [BELOW]: "none" },
     flexShrink: 0,
     alignSelf: "stretch",
+    // The panel keeps to the aside's outer edge, so it stands still as the aside narrows.
+    justifyContent: { default: null, ':is([data-side="end"])': "flex-end" },
     width: asideWidth(size.sidebarRailWidth),
     color: colors.sidebarForeground,
     transitionProperty: "width",
-    transitionDuration: motionVars.ui,
+    transitionDuration: {
+      default: motionVars.open,
+      ':is([data-collapsible="icon"])': motionVars.ui,
+    },
     transitionTimingFunction: duration.ease,
   },
   // Floating, the panel stands in by space-2: the rail grows by as much on each side.
@@ -236,28 +260,22 @@ const styles = stylex.create({
     width: size.sidebarWidth,
   },
 
-  // The panel: as tall as the window at most, held in view while the page scrolls past, a layer
-  // above the page.
+  // The panel: as tall as the window at most, held in view while the page scrolls past.
   container: {
     position: "sticky",
     insetBlockStart: 0,
-    zIndex: 1,
     display: "flex",
     boxSizing: "border-box",
     width: "100%",
     height: "100%",
     maxHeight: "100svh",
-    transitionProperty: "translate, visibility",
-    // Hidden only once it has slid away, and shown as it starts to slide in: focus can go to it
-    // as soon as it opens.
-    transitionDuration: {
-      default: `${motionVars.ui}, 0s`,
-      [folded()]: motionVars.ui,
-    },
-    transitionTimingFunction: duration.ease,
+    transitionProperty: "visibility",
+    // Hidden only once the page has covered it, and shown as the page starts to move off it: focus
+    // can go to it as soon as it opens.
+    transitionDuration: { default: "0s", [folded()]: motionVars.open },
   },
-  // Off the canvas it keeps its width and slides out past its side, and once gone it is out of
-  // reach: hidden, so no tab stop lands on what cannot be seen.
+  // Folded away it keeps its width under the page, and once covered it is out of reach: hidden, so
+  // no tab stop lands on what cannot be seen.
   offcanvas: {
     flexShrink: 0,
     width: size.sidebarWidth,
@@ -266,16 +284,6 @@ const styles = stylex.create({
       [folded()]: "hidden",
     },
   },
-  offcanvasStart: {
-    translate: {
-      default: null,
-      [folded()]: {
-        default: "-100% 0",
-        ":dir(rtl)": "100% 0",
-      },
-    },
-  },
-  // At the end the aside shrinks towards the end and the panel goes with it.
   // Its ground parts it from the page, with no line; in forced colours, where grounds are dropped,
   // a line does.
   edgeStart: {
@@ -303,6 +311,28 @@ const styles = stylex.create({
     fontFamily: font.sans,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
+    // Folding away, it fades and drifts a little towards its side as the page covers it, done
+    // before the page lands; opening, it comes back a beat after the page starts to move off it.
+    opacity: { default: null, [awayAtStart()]: 0, [awayAtEnd()]: 0 },
+    translate: {
+      default: null,
+      [awayAtStart()]: {
+        default: `calc(-1 * ${space["2"]}) 0`,
+        ":dir(rtl)": `${space["2"]} 0`,
+      },
+      [awayAtEnd()]: {
+        default: `${space["2"]} 0`,
+        ":dir(rtl)": `calc(-1 * ${space["2"]}) 0`,
+      },
+    },
+    transitionProperty: "opacity, translate",
+    transitionDuration: motionVars.ui,
+    transitionTimingFunction: duration.ease,
+    transitionDelay: {
+      default: motionVars.stagger,
+      [awayAtStart()]: "0s",
+      [awayAtEnd()]: "0s",
+    },
   },
   inner: {
     boxSizing: "border-box",
@@ -1122,8 +1152,8 @@ const useHeld = (
 /**
  * Whether focus can be on an element now: in the page, drawn (not in a folded group, not a nested
  * row or an action the rail hides), not out of reach (`inert`, as a level not shown is), and not in
- * a sidebar folded off the canvas. Its `visibility` is not read: a sidebar sliding in is hidden
- * until its slide has begun, and one sliding away is drawn until it ends.
+ * a sidebar folded away. Its `visibility` is not read: a sidebar folded away stays drawn until the
+ * page has covered it.
  */
 const inReach = (element: Element) =>
   element.isConnected &&
@@ -1220,7 +1250,7 @@ export const SidebarProvider = ({
   const element = useRef<HTMLDivElement | null>(null);
 
   // What held focus as the trigger or the keys folded or opened it. Once the change is
-  // drawn and the sidebar has slid (none of it with reduced motion), if that went out of reach
+  // drawn and the fold has run (none of it with reduced motion), if that went out of reach
   // (folded away with it, hidden on the rail, or a trigger in the page that shows only while the
   // sidebar is away), focus goes to a trigger still in reach, else to the open sidebar's current
   // row; unless it folds or opens again first, which starts its own turn.
@@ -1254,12 +1284,9 @@ export const SidebarProvider = ({
       ].find(inReach);
       (trigger ?? (open && sidebar ? landingIn(sidebar) : undefined))?.focus();
     };
-    // The slide itself: the panel's own transitions, never what moves inside it (a working mark,
-    // a spinner), which may run for ever.
-    const sliding =
-      sidebar
-        ?.querySelector<HTMLElement>('[data-slot="sidebar-container"]')
-        ?.getAnimations() ?? [];
+    // The fold itself: the aside's own width, never what moves inside it (a working mark, a
+    // spinner), which may run for ever.
+    const sliding = sidebar?.getAnimations() ?? [];
     const afterSlide = async () => {
       await Promise.allSettled(
         sliding.map(async ({ finished }) => await finished)
@@ -1389,7 +1416,7 @@ export interface SidebarProps {
    */
   variant?: "sidebar" | "floating" | "inset";
   /**
-   * How it folds: `offcanvas` slides it off the side, whole; `icon` folds it to a rail of its
+   * How it folds: `offcanvas` folds it away whole, the page gliding over it; `icon` folds it to a rail of its
    * icons (each row's words show in a tooltip); `none` never folds, on a phone too.
    * @default "offcanvas"
    */
@@ -1482,9 +1509,6 @@ export const Sidebar = ({
           {...stylex.props(
             styles.container,
             collapsible === "offcanvas" && styles.offcanvas,
-            collapsible === "offcanvas" &&
-              side === "start" &&
-              styles.offcanvasStart,
             floating && styles.roomy,
             edge
           )}
