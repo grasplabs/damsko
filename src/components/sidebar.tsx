@@ -29,7 +29,7 @@
 // It stands in the page's flow, never fixed to the window, so it lives in any frame: an aside
 // named by the I18nProvider's `sidebar.name`, its content a navigation named `sidebar.main`.
 // It folds away whole: it stays where it stands and the page glides over it, the page's edge moving
-// on the house curve while the sidebar fades under it (at once with reduced motion);
+// on the drawer's curve while the sidebar fades under it (at once with reduced motion);
 // `collapsible="icon"` folds it down to its icons instead,
 // where each row's words show in a tooltip. A row's words longer than the row end in an ellipsis,
 // and its tooltip shows them whole. Under the lg breakpoint it is a Sheet from its side, which
@@ -228,8 +228,8 @@ const styles = stylex.create({
 
   // The aside holds its room in the row; its width follows the fold. Folding away, it gives its room
   // to the page, whose edge glides over the panel, which stays where it stands, under the page (the
-  // row's lowest layer): the page's full length, as a sheet comes in. Folding to its icons, it
-  // narrows to the rail.
+  // row's lowest layer). Folding to its icons, it narrows to the rail. Both on the drawer's curve,
+  // in the sidebar's own time.
   aside: {
     position: "relative",
     zIndex: { default: null, ':is([data-collapsible="offcanvas"])': -1 },
@@ -241,11 +241,8 @@ const styles = stylex.create({
     width: asideWidth(size.sidebarRailWidth),
     color: colors.sidebarForeground,
     transitionProperty: "width",
-    transitionDuration: {
-      default: motionVars.open,
-      ':is([data-collapsible="icon"])': motionVars.ui,
-    },
-    transitionTimingFunction: duration.ease,
+    transitionDuration: motionVars.sidebarFold,
+    transitionTimingFunction: duration.easeDrawer,
   },
   // Floating, the panel stands in by space-2: the rail grows by as much on each side.
   asideFloating: {
@@ -269,7 +266,7 @@ const styles = stylex.create({
     transitionProperty: "visibility",
     // Hidden only once the page has covered it, and shown as the page starts to move off it: focus
     // can go to it as soon as it opens.
-    transitionDuration: { default: "0s", [folded()]: motionVars.open },
+    transitionDuration: { default: "0s", [folded()]: motionVars.sidebarFold },
   },
   // Folded away it keeps its width under the page, and once covered it is out of reach: hidden, so
   // no tab stop lands on what cannot be seen.
@@ -309,7 +306,7 @@ const styles = stylex.create({
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
     // Folding away, it fades and drifts a little towards its side as the page covers it; opening,
-    // it comes back as the page moves off it. Both start with the page and end before it lands.
+    // it comes back as the page moves off it, in step with the page.
     opacity: { default: null, [away()]: 0 },
     translate: {
       default: null,
@@ -323,8 +320,8 @@ const styles = stylex.create({
       },
     },
     transitionProperty: "opacity, translate",
-    transitionDuration: motionVars.ui,
-    transitionTimingFunction: duration.ease,
+    transitionDuration: motionVars.sidebarFold,
+    transitionTimingFunction: duration.easeDrawer,
   },
   inner: {
     boxSizing: "border-box",
@@ -494,8 +491,8 @@ const styles = stylex.create({
       [onRail()]: `calc(-1 * (${font.textXsLine} + ${space["2"]} + ${space["1"]}))`,
     },
     transitionProperty: "margin-block-start, opacity",
-    transitionDuration: motionVars.ui,
-    transitionTimingFunction: duration.ease,
+    transitionDuration: motionVars.sidebarFold,
+    transitionTimingFunction: duration.easeDrawer,
   },
   groupContent: { width: "100%", fontSize: font.textSm },
 
@@ -1318,14 +1315,16 @@ export const SidebarProvider = ({
       return;
     }
     const active = document.activeElement;
-    asked.current = {
-      from:
-        active === document.body && pending.current !== null
-          ? pending.current
-          : active,
-      open: !open,
-    };
-    setOpen((now) => !now);
+    const from =
+      active === document.body && pending.current !== null
+        ? pending.current
+        : active;
+    // The state asked for, from the one the toggle builds on: two presses in one moment ask for
+    // where the second leaves it, not each for the opposite of what was drawn.
+    setOpen((now) => {
+      asked.current = { from, open: !now };
+      return !now;
+    });
   };
 
   const shortcut = keyboardShortcut === false ? "" : keyboardShortcut;

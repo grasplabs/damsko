@@ -873,8 +873,8 @@ const driftOf = (
 /** The most the sidebar's content drifts as it fades: a small step, the space-2 token. */
 const DRIFT = 8;
 
-/** A moment early in the fold (of 300 ms), when the page has gone part of the way. */
-const EARLY = 60;
+/** A moment early in the fold (of 200 ms), when the page has gone part of the way. */
+const EARLY = 40;
 
 /** Which landmark the point at `x`, halfway down `within`, belongs to: the page or the sidebar. */
 const onTopAt = async (within: Locator, x: number) =>
@@ -1038,6 +1038,33 @@ for (const [component, example] of [
     await expect(bar).toBeFocused();
   });
 }
+
+test("two presses in one moment leave it as it was, and a fold made by the page after them hands focus to nothing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "from-the-page");
+  const sidebar = sidebarOf(page);
+  const trigger = triggerOf(page);
+  const row = sidebar.getByRole("link", { name: "Inbox" });
+  await row.focus();
+  // Two presses before React draws again: it folds and opens again, and stays open.
+  await trigger.evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  // The page folds it itself: no press asked for that, so focus is moved nowhere.
+  await page
+    .getByRole("button", { name: "Focus mode" })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+    });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await finishMotion(sidebar);
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(trigger).not.toBeFocused();
+});
 
 test("with reduced motion it folds and opens at once: nothing glides or fades", async ({
   page,
