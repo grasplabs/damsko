@@ -48,8 +48,14 @@ const layout = stylex.create({
     paddingInline: space["3"],
     boxShadow: `inset 0 calc(-1 * ${size.hairline}) 0 ${colors.border}`,
   },
+  // On a phone the page's two controls leave the title less than its words: it gives way, its
+  // words ending in an ellipsis.
   title: {
+    minWidth: 0,
     margin: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: font.sans,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
