@@ -6,6 +6,7 @@ Every change a product sees, newest first. Versions follow [Semantic Versioning]
 
 The first release.
 
+- Collapsible has a `plain` variant, words that open: no fill under the pointer or the press, a line under them beneath the pointer. CollapsibleTrigger takes Text's `size` (`sm`, `default`, `lg`) and `weight` (`normal`, `medium`), so a trigger among a page's words keeps their style; with `fitContent` it no longer wraps in a box that shrinks to fit. `MessageSquareFilledIcon` and `PauseFilledIcon` join the filled forms in `lib/icons`.
 - ChartLine takes `variant="peer"`: a second series of the same kind beside the value, long dashed and in the new peer colour (`chart-peer`, violet), its swatch in a legend dashed in the same colour. ChartXAxis takes `ticks`, the points along the bottom to name, each shown (each one of the data's x values).
 - 107 components, one file each: `src/components/<name>.tsx`, with `<name>.stylex.ts` where it defines markers or variables; data-table, data-grid and markdown are folders. The primitives run from accordion to tooltip, with markdown, snippet and data-grid among them.
 - NativeSelect, the browser's own select in the field's box (`NativeSelectOption`, `NativeSelectOptGroup`), and SortableList, a list put in order by hand by each item's handle, from the pointer, a finger or the keyboard (`SortableListItem`, `SortableListHandle`, on UI SDK's `createReorder`). Heading takes `ref` and `tabIndex={-1}`, a place for focus when the control that had it goes.

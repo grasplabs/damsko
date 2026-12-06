@@ -12,6 +12,13 @@ const fill = async (element: Locator): Promise<string> =>
     return getComputedStyle(node).backgroundColor;
   });
 
+// The size and weight its words are set in.
+const typeOf = async (element: Locator) =>
+  await element.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { size: style.fontSize, weight: style.fontWeight };
+  });
+
 test("a click on its trigger opens the panel and another closes it", async ({
   page,
 }) => {
@@ -113,6 +120,32 @@ test("a disabled trigger does nothing, stays focusable and keeps its rest fill u
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
+test("in a box that shrinks to fit, its trigger keeps its words on one line", async ({
+  page,
+}) => {
+  await openExample(page, "collapsible", "fit");
+  const trigger = page.getByRole("button", { name: "Thought for 12 seconds" });
+  const { high, line } = await trigger.evaluate((node) => ({
+    high: node.getBoundingClientRect().height,
+    line: Number(getComputedStyle(node).lineHeight.replace("px", "")),
+  }));
+  expect(high).toBeLessThan(line * 2);
+});
+
+test("a disabled plain trigger at the page's own size draws no line under the pointer", async ({
+  page,
+}) => {
+  await openExample(page, "collapsible", "disabled");
+  const trigger = page.getByRole("button", { name: "Earlier answers" });
+  await expect(trigger).toHaveAttribute("aria-disabled", "true");
+  await expect(trigger).toHaveCSS("font-size", "15px");
+  await expect(trigger).toHaveCSS("line-height", "24px");
+  await trigger.hover({ force: true });
+  await expect(trigger).toHaveCSS("text-decoration-line", "none");
+  await trigger.click({ force: true });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
 test("content drawn as its one child opens as a panel does, as that element", async ({
   page,
 }) => {
@@ -131,4 +164,43 @@ test("content drawn as its one child opens as a panel does, as that element", as
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await trigger.click();
   await expect(list).toBeHidden();
+});
+
+test("among a page's words its trigger takes their size and weight, stays on one line, and stays put as it opens", async ({
+  page,
+}) => {
+  await openExample(page, "collapsible", "in-words");
+  const trigger = page.getByRole("button", {
+    name: "How your answers are handled",
+  });
+  const words = page.getByText("Everyone on the team is asked");
+  expect(await typeOf(trigger)).toStrictEqual(await typeOf(words));
+
+  // One line: no taller than two of its own lines would be.
+  const high = await trigger.evaluate(
+    (node) => node.getBoundingClientRect().height
+  );
+  const line = await trigger.evaluate((node) =>
+    Number(getComputedStyle(node).lineHeight.replace("px", ""))
+  );
+  expect(high).toBeLessThan(line * 2);
+
+  // Plain: under the pointer and after a press a line under its words, and never a fill.
+  const rest = await fill(trigger);
+  await expect(trigger).toHaveCSS("text-decoration-line", "none");
+  await trigger.hover();
+  await expect(trigger).toHaveCSS("text-decoration-line", "underline");
+  expect(await fill(trigger)).toBe(rest);
+
+  // Opening moves nothing under the pointer: the trigger stands where it stood.
+  const closedAt = await trigger.evaluate(
+    (node) => node.getBoundingClientRect().left
+  );
+  await trigger.click();
+  expect(await fill(trigger)).toBe(rest);
+  await expect(page.getByText("Only the written notes are kept")).toBeVisible();
+  const openAt = await trigger.evaluate(
+    (node) => node.getBoundingClientRect().left
+  );
+  expect(Math.abs(openAt - closedAt)).toBeLessThanOrEqual(0.5);
 });
