@@ -1136,7 +1136,9 @@ const useHeld = (
     }
     onChange?.(now);
   };
-  return [value, set] as const;
+  /** The value as the next set builds on it: what was set in this task, else the drawn one. */
+  const current = () => unseen.current ?? value;
+  return [value, set, current] as const;
 };
 
 /**
@@ -1227,10 +1229,14 @@ export const SidebarProvider = ({
     nothingKept
   );
   const isMobile = useSyncExternalStore(watchMobile, onMobile, notOnMobile);
-  const [open, setOpen] = useHeld(given, kept ?? defaultOpen, (now) => {
-    keep(storageKey, now);
-    onOpenChange?.(now);
-  });
+  const [open, setOpen, openNow] = useHeld(
+    given,
+    kept ?? defaultOpen,
+    (now) => {
+      keep(storageKey, now);
+      onOpenChange?.(now);
+    }
+  );
   const [openMobile, setOpenMobile] = useHeld(
     givenMobile,
     false,
@@ -1246,20 +1252,23 @@ export const SidebarProvider = ({
   // change of `open`, however made, is a turn of its own, and a hand-off still waiting on the turn
   // before lets go. Until a hand-off lands, focus that fell to the page's body is still the place it
   // fell from: pressed again before it lands, that place is what held focus, and if the new turn
-  // brings it back into reach, focus goes back to it.
+  // brings it back into reach, focus goes back to it. A press draws again (`pressed`), so the ask
+  // it made is gone after the next commit, taken up or not: a press a controlling parent refuses
+  // leaves nothing to hand off later.
   const asked = useRef<{ from: Element | null; open: boolean } | null>(null);
+  const [, setPressed] = useState(0);
   const pending = useRef<Element | null>(null);
   const turns = useRef(0);
   const shown = useRef(open);
   useEffect(() => {
+    const asking = asked.current;
+    asked.current = null;
     if (shown.current === open) {
       return;
     }
     shown.current = open;
     turns.current += 1;
     const turn = turns.current;
-    const asking = asked.current;
-    asked.current = null;
     // Changed by the trigger or the keys to this state; any other change hands nothing off.
     const before = asking?.open === open ? asking.from : null;
     pending.current = before;
@@ -1321,10 +1330,10 @@ export const SidebarProvider = ({
         : active;
     // The state asked for, from the one the toggle builds on: two presses in one moment ask for
     // where the second leaves it, not each for the opposite of what was drawn.
-    setOpen((now) => {
-      asked.current = { from, open: !now };
-      return !now;
-    });
+    const next = !openNow();
+    asked.current = { from, open: next };
+    setPressed((count) => count + 1);
+    setOpen(next);
   };
 
   const shortcut = keyboardShortcut === false ? "" : keyboardShortcut;

@@ -1310,7 +1310,7 @@ export const groups: TokenGroup[] = [
             name: "ease",
             category: "duration",
             value: "cubic-bezier(0.22, 1, 0.36, 1)",
-            use: "The one ease-out: everything that enters, leaves or responds. Never ease-in.",
+            use: "The default ease-out: everything that enters, leaves or responds. Never ease-in.",
           },
           {
             name: "ease-in-out",

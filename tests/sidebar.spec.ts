@@ -1066,6 +1066,36 @@ test("two presses in one moment leave it as it was, and a fold made by the page 
   await expect(trigger).not.toBeFocused();
 });
 
+test("a press the page refuses leaves nothing behind: a fold the page makes later hands focus to nothing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "from-the-page");
+  const sidebar = sidebarOf(page);
+  const trigger = triggerOf(page);
+  const keep = page.getByRole("button", { name: "Keep open" });
+  const row = sidebar.getByRole("link", { name: "Inbox" });
+  await keep.click();
+  await expect(keep).toHaveAttribute("aria-pressed", "true");
+  // The keys ask for a fold from the row; the page refuses it.
+  await row.focus();
+  await pressKeys(page);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toBeFocused();
+  // Later, the page lets go and folds it itself: no press asked for that fold.
+  const press = async (name: string) => {
+    await page.getByRole("button", { name }).evaluate((button: HTMLElement) => {
+      button.click();
+    });
+  };
+  await press("Keep open");
+  await press("Focus mode");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await finishMotion(sidebar);
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(trigger).not.toBeFocused();
+});
+
 test("with reduced motion it folds and opens at once: nothing glides or fades", async ({
   page,
 }) => {

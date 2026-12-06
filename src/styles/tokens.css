@@ -338,7 +338,7 @@
   /* The edge of a control while it says its action failed: a field's edge tinted danger, drawn inside, with the field's lift. */
   --damsko-error-border: inset 0 0 0 1px var(--damsko-destructive-border), var(--damsko-input-shadow);
   /* Motion: curves and times. */
-  /* The one ease-out: everything that enters, leaves or responds. Never ease-in. */
+  /* The default ease-out: everything that enters, leaves or responds. Never ease-in. */
   --damsko-ease: cubic-bezier(0.22, 1, 0.36, 1);
   /* Something already on screen that moves from one place to another. */
   --damsko-ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);

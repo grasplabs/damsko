@@ -89,7 +89,7 @@ SidebarMenuSkeleton draws Skeleton's placeholders in the rows' own boxes, an ico
 
 ## From the page
 
-`useSidebar()` reads and sets the open state from anywhere inside the provider: a page's own control folds it with `setOpen`, which takes a value or an updater, as React's `setState`. Here the page keeps the state itself (`open`, `openMobile`), and its state is the only one: the trigger and the keys change it there.
+`useSidebar()` reads and sets the open state from anywhere inside the provider: a page's own control folds it with `setOpen`, which takes a value or an updater, as React's `setState`. Here the page keeps the state itself (`open`, `openMobile`), and its state is the only one: the trigger and the keys change it there. Keeping it, the page may refuse a change: while Keep open is pressed it takes no fold, and a refused press leaves nothing behind.
 
 <Stage path="sidebar/from-the-page" label="From the page" />
 
