@@ -317,11 +317,36 @@ const inThePage = (): string[] => {
   const controls = `${reaching}, ${fields}`;
   const out: string[] = [];
 
+  // Scrolled out of a scroller's view (a log's earlier rows): nothing presses it where its box is.
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
+  const scrolledAway = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    for (
+      let around = element.parentElement;
+      around !== null;
+      around = around.parentElement
+    ) {
+      const { overflowX, overflowY } = getComputedStyle(around);
+      if (overflowX === "visible" && overflowY === "visible") {
+        continue;
+      }
+      const view = around.getBoundingClientRect();
+      if (
+        rect.bottom <= view.top ||
+        rect.top >= view.bottom ||
+        rect.right <= view.left ||
+        rect.left >= view.right
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
   const usable = (element: Element) => {
     const style = getComputedStyle(element);
     const rect = element.getBoundingClientRect();
     return (
+      !scrolledAway(element) &&
       style.visibility !== "hidden" &&
       style.display !== "none" &&
       rect.width > 1 &&
@@ -670,6 +695,7 @@ const inThePage = (): string[] => {
           .filter(
             (other) =>
               other !== control &&
+              !scrolledAway(other) &&
               !other.contains(control) &&
               !control.contains(other)
           )
