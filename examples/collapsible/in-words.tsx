@@ -22,8 +22,8 @@ const layout = stylex.create({
 });
 
 // A line of the page's own words that opens: `plain`, so no fill stands among the words, the
-// trigger at the size and weight of the paragraph above it, in a box only as wide as its words, in
-// the middle of a centred column, where opening it moves it nowhere.
+// trigger at the size and weight of the paragraph above it, as wide as its words, in the middle of
+// a collapsible as wide as the column, where opening it moves it nowhere.
 export default function CollapsibleInWords() {
   return (
     <div {...stylex.props(layout.column)}>

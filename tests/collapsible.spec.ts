@@ -120,6 +120,18 @@ test("a disabled trigger does nothing, stays focusable and keeps its rest fill u
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
+test("in a box that shrinks to fit, its trigger keeps its words on one line", async ({
+  page,
+}) => {
+  await openExample(page, "collapsible", "fit");
+  const trigger = page.getByRole("button", { name: "Thought for 12 seconds" });
+  const { high, line } = await trigger.evaluate((node) => ({
+    high: node.getBoundingClientRect().height,
+    line: Number(getComputedStyle(node).lineHeight.replace("px", "")),
+  }));
+  expect(high).toBeLessThan(line * 2);
+});
+
 test("a disabled plain trigger at the page's own size draws no line under the pointer", async ({
   page,
 }) => {
@@ -154,7 +166,7 @@ test("content drawn as its one child opens as a panel does, as that element", as
   await expect(list).toBeHidden();
 });
 
-test("among a page's words its trigger takes their size and weight, and stays on one line in a box that shrinks to fit", async ({
+test("among a page's words its trigger takes their size and weight, stays on one line, and stays put as it opens", async ({
   page,
 }) => {
   await openExample(page, "collapsible", "in-words");
