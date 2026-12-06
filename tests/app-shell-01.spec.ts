@@ -330,7 +330,7 @@ test("before the page wakes on a phone, the bar's menu button is already there",
 test.describe("with motion", () => {
   test.use({ reducedMotion: "no-preference" });
 
-  test("focus follows the fold across, once the sidebar has slid", async ({
+  test("focus follows the fold across, once the fold has run", async ({
     page,
   }) => {
     await openExample(page, "app-shell-01", "basic");
@@ -379,7 +379,7 @@ test.describe("with motion", () => {
     await expect(fold).toBeFocused();
   });
 
-  test("focus the person moves while the sidebar slides stays where they put it", async ({
+  test("focus the person moves while the sidebar folds stays where they put it", async ({
     page,
   }) => {
     await openExample(page, "app-shell-01", "basic");
@@ -391,7 +391,7 @@ test.describe("with motion", () => {
     const share = page.getByRole("button", { name: "Share" });
     await page.waitForTimeout(30);
     await share.focus();
-    // Past the slide: focus is still on Share.
+    // Past the fold: focus is still on Share.
     await page.waitForTimeout(600);
     await expect(share).toBeFocused();
   });

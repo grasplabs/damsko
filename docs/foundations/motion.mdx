@@ -1,6 +1,6 @@
 ---
 title: Motion
-description: One ease-out for all motion, and a short time for each kind of change.
+description: One ease-out for what answers, a drawer's curve for a panel that moves its whole length beside the page, and a short time for each kind of change.
 ---
 
 <Head lead={frontmatter.description} />
@@ -64,7 +64,7 @@ const styles = stylex.create({
 
 ### duration
 
-`duration.ease` and `duration.easeInOut` are the two curves. A colour easing under the pointer is not motion: it keeps `duration.hover`, and stays under reduced motion. A spinner or a progress bar that must keep a sign of life under reduced motion keeps a slow fade of its own.
+`duration.ease` and `duration.easeInOut` are the two curves for parts, and `duration.easeDrawer` the one for a panel that moves its whole length beside the page, as a drawer does: quick off the mark, then a long, soft landing. The sidebar folds on it, in its own time (`motionVars.sidebarFold`). A colour easing under the pointer is not motion: it keeps `duration.hover`, and stays under reduced motion. A spinner or a progress bar that must keep a sign of life under reduced motion keeps a slow fade of its own.
 
 ```tsx
 const styles = stylex.create({
@@ -80,7 +80,7 @@ const styles = stylex.create({
 
 <Rules
   always={[
-    "Use `ease` for anything that enters, leaves or responds, and `ease-in-out` only for something already on screen that moves.",
+    "Use `ease` for anything that enters, leaves or responds, `ease-in-out` only for something already on screen that moves, and `ease-drawer` only for a panel that moves its whole length beside the page (the sidebar folding).",
     "Let a part leave faster than it came.",
     "Drop movement, blur and scale with reduced motion, and keep the change of state.",
     "Grow from the trigger: anything that opens from a trigger scales from the point on it that it is placed against, in every placement and right to left; a context menu from the pointer; a dialog opened by a press from that press's control, ending centred.",

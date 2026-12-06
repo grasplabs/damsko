@@ -62,8 +62,8 @@ const places = [
   { name: "Projects", icon: FolderKanbanIcon },
 ];
 
-// Off the canvas, the default: the trigger or Cmd+B (Ctrl+B elsewhere) slides it out past its side,
-// and the page takes the width. Folded, it is out of reach of Tab; the trigger brings it
+// Folded away, the default: the trigger or Cmd+B (Ctrl+B elsewhere) folds it, the page gliding over
+// it to take the width. Folded, it is out of reach of Tab; the trigger brings it
 // back.
 export default function SidebarCollapsible() {
   return (

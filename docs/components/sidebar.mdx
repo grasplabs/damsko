@@ -17,11 +17,11 @@ The parts: a SidebarProvider holds whether it is open and the row it stands in, 
 
 <Stage path="sidebar/basic" label="Basic usage" />
 
-## Off the canvas
+## Folded away
 
-The default, `collapsible="offcanvas"`: folded, it slides out past its side, the page takes the width and nothing in it is a tab stop. `keyboardShortcut` changes the keys, `false` turns them off.
+The default, `collapsible="offcanvas"`: folded, it stays where it stands and the page glides over it, its edge moving on the drawer's curve (`ease-drawer`, in `sidebar-fold`, 200 ms) while the sidebar fades under it; the page takes the width and nothing in the sidebar is a tab stop. Opened, the page glides back off it. With reduced motion it is folded or open at once. Whatever stands beside the sidebar in the provider's row lies over it as it folds, a product's own panels too. `keyboardShortcut` changes the keys, `false` turns them off.
 
-<Stage path="sidebar/collapsible" label="Off the canvas" />
+<Stage path="sidebar/collapsible" label="Folded away" />
 
 ## Folded to its icons
 
@@ -89,7 +89,7 @@ SidebarMenuSkeleton draws Skeleton's placeholders in the rows' own boxes, an ico
 
 ## From the page
 
-`useSidebar()` reads and sets the open state from anywhere inside the provider: a page's own control folds it with `setOpen`, which takes a value or an updater, as React's `setState`. Here the page keeps the state itself (`open`, `openMobile`), and its state is the only one: the trigger and the keys change it there.
+`useSidebar()` reads and sets the open state from anywhere inside the provider: a page's own control folds it with `setOpen`, which takes a value or an updater, as React's `setState`. Here the page keeps the state itself (`open`, `openMobile`), and its state is the only one: the trigger and the keys change it there. Keeping it, the page may refuse a change: while Keep open is pressed it takes no fold, and a refused press leaves nothing behind.
 
 <Stage path="sidebar/from-the-page" label="From the page" />
 
@@ -192,9 +192,16 @@ Use a level for a different area with its own navigation; the pages within one p
   title="Motion"
   rows={[
     {
-      key: "Folding",
-      value: "Its width and its panel move together in {duration-ui}",
+      key: "Folding away",
+      value:
+        "The page's edge glides over the sidebar in {sidebar-fold} on {ease-drawer}, and back off it to open; the sidebar stays and fades, drifting {space-2} towards its side, in step with the page",
       note: "reduced motion: there and gone at once",
+    },
+    {
+      key: "Folding to its icons",
+      value:
+        "Its width narrows to the rail, and the groups' labels go, in {sidebar-fold} on {ease-drawer}",
+      note: "reduced motion: at once",
     },
     {
       key: "A new level",
@@ -223,7 +230,7 @@ Use a level for a different area with its own navigation; the pages within one p
       group: "Folding",
       key: "Focus",
       value:
-        "Folded off the canvas while focus is inside, focus goes to the trigger still in reach; opened from a trigger that then goes (one in the page's bar shown only while the sidebar is away), to the sidebar's own trigger, else its current row.",
+        "Folded away while focus is inside, focus goes to the trigger still in reach; opened from a trigger that then goes (one in the page's bar shown only while the sidebar is away), to the sidebar's own trigger, else its current row.",
     },
     {
       group: "Phone",
