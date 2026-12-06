@@ -16,18 +16,20 @@ const layout = stylex.create({
     width: "100%",
     textAlign: "center",
   },
-  fit: { width: "fit-content" },
+  // In the column's middle within a collapsible as wide as the column: the panel opening under it
+  // makes nothing wider, so the trigger stays under the pointer.
+  middle: { justifySelf: "center" },
 });
 
 // A line of the page's own words that opens: `plain`, so no fill stands among the words, the
 // trigger at the size and weight of the paragraph above it, in a box only as wide as its words, in
-// the middle of a centred column.
+// the middle of a centred column, where opening it moves it nowhere.
 export default function CollapsibleInWords() {
   return (
     <div {...stylex.props(layout.column)}>
       <Text size="lg">Everyone on the team is asked the same questions.</Text>
-      <Collapsible fitContent variant="plain" style={layout.fit}>
-        <CollapsibleTrigger size="lg" weight="normal">
+      <Collapsible fitContent variant="plain">
+        <CollapsibleTrigger size="lg" weight="normal" style={layout.middle}>
           How your answers are handled
         </CollapsibleTrigger>
         <CollapsibleContent>

@@ -34,13 +34,13 @@ With `fitContent`, the trigger is only as wide as its words, the chevron beside 
 
 ## Disabled
 
-The trigger stays focusable and does nothing.
+The trigger stays focusable and does nothing; a `plain` one draws no line under the pointer.
 
 <Stage path="collapsible/disabled" label="Disabled" />
 
 ## Every state
 
-The trigger's states, then open and disabled, in either look.
+The trigger's states, then open and disabled, in each look.
 
 <States
   path="collapsible/states"
@@ -120,10 +120,32 @@ The trigger's states, then open and disabled, in either look.
       tokens: ["control", "control-hover", "control-active", "shadow-sm"],
     },
     {
+      group: "Look",
+      key: "Plain",
+      value: "No fill at any time; a line under its words beneath the pointer",
+      tokens: [
+        "link-underline",
+        "link-underline-width",
+        "link-underline-offset",
+      ],
+    },
+    {
       group: "Type",
       key: "Trigger",
       value: "{text-sm} / 18px, {font-weight-medium}",
       tokens: ["foreground"],
+    },
+    {
+      group: "Type",
+      key: "Trigger size",
+      value:
+        "`sm` as above; `default` {text-base} / {text-base-line}; `lg` {text-lg} / {text-lg-line}",
+      note: "Text's sizes, for a trigger among a page's words",
+    },
+    {
+      group: "Type",
+      key: "Trigger weight",
+      value: "`medium` {font-weight-medium}; `normal` {font-weight-normal}",
     },
     {
       group: "Type",
@@ -142,7 +164,11 @@ The trigger's states, then open and disabled, in either look.
 <Rows
   title="Motion"
   rows={[
-    { key: "Hover", value: "The fill, in {duration-hover}", tokens: ["ease"] },
+    {
+      key: "Hover",
+      value: "The fill, in {duration-hover}; `plain`: the line under its words",
+      tokens: ["ease"],
+    },
     {
       key: "Press",
       value: "Scales to {button-press-scale}, in {duration-hover}",
@@ -186,7 +212,8 @@ The trigger's states, then open and disabled, in either look.
     {
       group: "Settings",
       key: "Disabled",
-      value: "The trigger stays focusable and does nothing.",
+      value:
+        "The trigger stays focusable and does nothing; a `plain` one draws no line under the pointer.",
     },
     {
       group: "Settings",

@@ -120,6 +120,20 @@ test("a disabled trigger does nothing, stays focusable and keeps its rest fill u
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
 });
 
+test("a disabled plain trigger at the page's own size draws no line under the pointer", async ({
+  page,
+}) => {
+  await openExample(page, "collapsible", "disabled");
+  const trigger = page.getByRole("button", { name: "Earlier answers" });
+  await expect(trigger).toHaveAttribute("aria-disabled", "true");
+  await expect(trigger).toHaveCSS("font-size", "15px");
+  await expect(trigger).toHaveCSS("line-height", "24px");
+  await trigger.hover({ force: true });
+  await expect(trigger).toHaveCSS("text-decoration-line", "none");
+  await trigger.click({ force: true });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+});
+
 test("content drawn as its one child opens as a panel does, as that element", async ({
   page,
 }) => {
@@ -166,7 +180,15 @@ test("among a page's words its trigger takes their size and weight, and stays on
   await expect(trigger).toHaveCSS("text-decoration-line", "underline");
   expect(await fill(trigger)).toBe(rest);
 
+  // Opening moves nothing under the pointer: the trigger stands where it stood.
+  const closedAt = await trigger.evaluate(
+    (node) => node.getBoundingClientRect().left
+  );
   await trigger.click();
   expect(await fill(trigger)).toBe(rest);
   await expect(page.getByText("Only the written notes are kept")).toBeVisible();
+  const openAt = await trigger.evaluate(
+    (node) => node.getBoundingClientRect().left
+  );
+  expect(Math.abs(openAt - closedAt)).toBeLessThanOrEqual(0.5);
 });
