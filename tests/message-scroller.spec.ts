@@ -800,6 +800,43 @@ test("at the very top, the row held taken out of the log, the next earlier turns
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
 });
 
+test("reading back, the row held hidden where it stands, the next earlier turns still leave the turn being read where it was", async ({
+  page,
+}) => {
+  await openExample(page, "message-scroller", "script");
+  const log = theLog(page);
+  await expect(log.getByText(/^Turn 39:/u)).toBeAttached();
+  // Let go of the end, then stand near the top, the first row cut by the
+  // log's edge.
+  await log.focus();
+  await page.keyboard.press("PageUp");
+  await expect(
+    page.getByRole("button", { name: /Jump to latest/u })
+  ).toBeVisible();
+  await log.evaluate((node) => {
+    node.scrollTop = 30;
+  });
+  await settled(log);
+  // The row the follower holds, Turn 0, hidden where it stands: it has no
+  // place left to hold.
+  await log.evaluate((node) => {
+    const held = node.querySelector<HTMLElement>('[data-message-id="0"]');
+    if (held !== null) {
+      held.style.display = "none";
+    }
+  });
+  await settled(log);
+  const read = log.locator('[data-message-id="1"]');
+  const before = await yOf(log, read);
+  const older = log.locator('[data-message-id^="older-"]');
+  await page.evaluate(() => {
+    window.messageScrollerScript?.older();
+  });
+  await expect(older).toHaveCount(5);
+  const after = await yOf(log, read);
+  expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+});
+
 test("at the very top, earlier turns of its day that come in under the day line leave the turn being read where it was, not the day line", async ({
   page,
 }) => {
