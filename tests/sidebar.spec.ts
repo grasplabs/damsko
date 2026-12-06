@@ -65,7 +65,7 @@ test("Cmd+B or Ctrl+B folds it away from anywhere on the page, and opens it agai
   await expect(row).toBeVisible();
 });
 
-test("its trigger folds it off the canvas, says so, and nothing folded is a tab stop", async ({
+test("its trigger folds it away, says so, and nothing folded is a tab stop", async ({
   page,
 }) => {
   await openExample(page, "sidebar", "collapsible");
@@ -84,7 +84,7 @@ test("its trigger folds it off the canvas, says so, and nothing folded is a tab 
   await expect(page.getByRole("link", { name: "Dashboard" })).toBeVisible();
 });
 
-test("folded off the canvas by the keys while focus is inside, focus goes to the trigger", async ({
+test("folded away by the keys while focus is inside, focus goes to the trigger", async ({
   page,
 }) => {
   await openExample(page, "sidebar", "collapsible");
@@ -105,7 +105,7 @@ test("folded to its icons by the keys while focus is on a nested row the rail hi
   await expect(triggerOf(page)).toBeFocused();
 });
 
-test("opened from the page's trigger, which shows only while the sidebar is away, focus goes to the sidebar's own trigger as it slides in", async ({
+test("opened from the page's trigger, which shows only while the sidebar is away, focus goes to the sidebar's own trigger as the page glides off it", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -113,10 +113,10 @@ test("opened from the page's trigger, which shows only while the sidebar is away
   const own = sidebarOf(page).getByRole("button", { name: TOGGLE });
   await own.focus();
   await page.keyboard.press("Enter");
-  // Folded off the canvas with focus inside: the page's trigger, which now shows, takes it.
+  // Folded away with focus inside: the page's trigger, which now shows, takes it.
   const bar = triggerOf(page);
   await expect(bar).toBeFocused();
-  // Once it has slid away whole, opened again.
+  // Once it is folded away whole, opened again.
   await expect(own).toBeHidden();
   await page.keyboard.press("Enter");
   await expect(bar).toBeHidden();
@@ -801,6 +801,320 @@ test("it folds away whole by default, and the trigger in the page brings it back
   expect(main.x).toBe(whole.x);
   await back.click();
   await expect(sidebar.getByRole("link", { name: "Chat" })).toBeVisible();
+});
+
+/** Where an element stands now, drawn or not: its start and end along the row. */
+const spanOf = async (element: Locator) =>
+  await element.evaluate((node) => {
+    const { left, right } = node.getBoundingClientRect();
+    return { left, right };
+  });
+
+/** Layout lands on fractions of a pixel, and engines round them differently: a hair is equal. */
+const near = (received: number, expected: number) => {
+  expect(Math.abs(received - expected)).toBeLessThan(0.5);
+};
+
+/**
+ * Every motion of the sidebar held at one moment, `ms` after the press that started them all, so a
+ * spec reads the fold as a person sees it then. Returns how many it held.
+ */
+const holdAt = async (sidebar: Locator, ms: number): Promise<number> =>
+  await sidebar.evaluate((node, at) => {
+    const running = node.getAnimations({ subtree: true });
+    for (const animation of running) {
+      animation.pause();
+      animation.currentTime = at;
+    }
+    return running.length;
+  }, ms);
+
+const finishMotion = async (sidebar: Locator): Promise<void> => {
+  await sidebar.evaluate((node) => {
+    for (const animation of node.getAnimations({ subtree: true })) {
+      animation.finish();
+    }
+  });
+};
+
+/** What moves in the sidebar now: its own transitions and animations, a colour easing aside. */
+const movingIn = async (sidebar: Locator): Promise<string[]> =>
+  await sidebar.evaluate((node) =>
+    node
+      .getAnimations({ subtree: true })
+      .map((animation) =>
+        animation instanceof CSSTransition
+          ? animation.transitionProperty
+          : animation.id
+      )
+      .filter((name) => !/color/u.test(name))
+  );
+
+/** How much of an element shows: its own opacity and every one round it, up to the document. */
+const shownOf = async (element: Locator): Promise<number> =>
+  await element.evaluate((node) => {
+    let shown = 1;
+    for (let at: Element | null = node; at !== null; at = at.parentElement) {
+      shown *= Number(getComputedStyle(at).opacity);
+    }
+    return shown;
+  });
+
+/**
+ * How far the sidebar's content has gone from where it stood, towards its own side (negative) or
+ * away from it: as it fades under the page it drifts a little towards its side, never with the page.
+ */
+const driftOf = (
+  now: { left: number },
+  was: { left: number },
+  towardsLeft: boolean
+) => (towardsLeft ? now.left - was.left : was.left - now.left);
+
+/** The most the sidebar's content drifts as it fades: a small step, the space-2 token. */
+const DRIFT = 8;
+
+/** A moment early in the fold (of 200 ms), when the page has gone part of the way. */
+const EARLY = 40;
+
+/** Which landmark the point at `x`, halfway down `within`, belongs to: the page or the sidebar. */
+const onTopAt = async (within: Locator, x: number) =>
+  await within.evaluate((node, at) => {
+    const { top, bottom } = node.getBoundingClientRect();
+    const found = document.elementFromPoint(at, (top + bottom) / 2);
+    if (found === null) {
+      return "neither";
+    }
+    if (found.closest("main") !== null) {
+      return "page";
+    }
+    return found.closest("aside") === null ? "neither" : "sidebar";
+  }, x);
+
+test("folding, the sidebar stays where it stands and the page glides over it; opening, the page glides back off it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "collapsible");
+  const trigger = triggerOf(page);
+  const sidebar = sidebarOf(page);
+  const nav = sidebar.getByRole("navigation", { name: "Main" });
+  const main = page.getByRole("main");
+  const open = {
+    side: await spanOf(sidebar),
+    nav: await spanOf(nav),
+    main: await spanOf(main),
+  };
+
+  await trigger.click();
+  expect(await holdAt(sidebar, EARLY)).toBeGreaterThan(0);
+  const early = await spanOf(main);
+  // The page's start is on its way, its end where it was; the sidebar stays (its content drifting
+  // a little towards its side as it fades), and where the page has reached, the page is on top.
+  expect(early.left).toBeLessThan(open.main.left);
+  expect(early.left).toBeGreaterThan(open.side.left);
+  near(early.right, open.main.right);
+  const drift = driftOf(await spanOf(nav), open.nav, true);
+  expect(drift).toBeLessThan(0);
+  expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+  expect(await onTopAt(main, early.left + 8)).toBe("page");
+  expect(await onTopAt(main, early.left - 8)).toBe("sidebar");
+
+  await finishMotion(sidebar);
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(nav).toBeHidden();
+  const folded = await spanOf(main);
+  near(folded.left, open.side.left);
+
+  await trigger.click();
+  expect(await holdAt(sidebar, EARLY)).toBeGreaterThan(0);
+  const back = await spanOf(main);
+  expect(back.left).toBeGreaterThan(open.side.left);
+  expect(back.left).toBeLessThan(open.main.left);
+  // Uncovered again, the sidebar's content is already coming back under the page's edge, never an
+  // empty ground.
+  await expect(nav).toBeVisible();
+  expect(await shownOf(nav)).toBeGreaterThan(0);
+  expect(await onTopAt(main, back.left - 8)).toBe("sidebar");
+
+  await finishMotion(sidebar);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const opened = await spanOf(main);
+  near(opened.left, open.main.left);
+  near(opened.right, open.main.right);
+});
+
+// Where the sidebar stands: on the right at the end left to right and at the start right to left,
+// on the left at the end right to left. The page glides over it from the other side.
+for (const { example, where, rtl, onRight } of [
+  { example: "side", where: "at the end", rtl: false, onRight: true },
+  {
+    example: "side",
+    where: "at the end, right to left",
+    rtl: true,
+    onRight: false,
+  },
+  {
+    example: "collapsible",
+    where: "at the start, right to left",
+    rtl: true,
+    onRight: true,
+  },
+]) {
+  test(`${where}, the sidebar stays at its side as the page glides over it`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openExample(page, "sidebar", example);
+    if (rtl) {
+      await page.evaluate(() => {
+        document.documentElement.dir = "rtl";
+      });
+    }
+    const main = page.getByRole("main");
+    const sidebar = sidebarOf(page);
+    const nav = sidebar.getByRole("navigation", { name: "Main" });
+    const open = { nav: await spanOf(nav), main: await spanOf(main) };
+    expect(open.nav.left > open.main.left).toBe(onRight);
+    await triggerOf(page).click();
+    await holdAt(sidebar, EARLY);
+    const early = await spanOf(main);
+    if (onRight) {
+      near(early.left, open.main.left);
+      expect(early.right).toBeGreaterThan(open.main.right);
+      expect(await onTopAt(main, early.right - 8)).toBe("page");
+    } else {
+      near(early.right, open.main.right);
+      expect(early.left).toBeLessThan(open.main.left);
+      expect(await onTopAt(main, early.left + 8)).toBe("page");
+    }
+    const drift = driftOf(await spanOf(nav), open.nav, !onRight);
+    expect(drift).toBeLessThan(0);
+    expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+  });
+}
+
+test("pressed again while it folds, it opens again and focus stays where it was in the sidebar", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "collapsible");
+  const sidebar = sidebarOf(page);
+  const row = sidebar.getByRole("link", { name: "Inbox" });
+  await row.focus();
+  await pressKeys(page);
+  await holdAt(sidebar, EARLY);
+  await pressKeys(page);
+  await expect(triggerOf(page)).toHaveAttribute("aria-expanded", "true");
+  await finishMotion(sidebar);
+  await expect(row).toBeVisible();
+  // Every motion has ended, the first fold's with them: focus has not been moved away.
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(row).toBeFocused();
+});
+
+// The page's own trigger goes as the sidebar opens: in one example the bar draws it no more, in the
+// shell's it is hidden.
+for (const [component, example] of [
+  ["sidebar", "basic"],
+  ["app-shell-01", "basic"],
+] as const) {
+  test(`${component}/${example}: pressed again while it opens from the page's trigger, focus goes back to that trigger`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openExample(page, component, example);
+    const sidebar = sidebarOf(page);
+    await sidebar.getByRole("button", { name: TOGGLE }).focus();
+    await page.keyboard.press("Enter");
+    await finishMotion(sidebar);
+    const bar = triggerOf(page);
+    await expect(bar).toBeFocused();
+    // Opened from the page's trigger, which goes; pressed again before the page has glided off.
+    await page.keyboard.press("Enter");
+    await holdAt(sidebar, EARLY);
+    await pressKeys(page);
+    await finishMotion(sidebar);
+    await expect(bar).toHaveAttribute("aria-expanded", "false");
+    await expect(bar).toBeFocused();
+  });
+}
+
+test("two presses in one moment leave it as it was, and a fold made by the page after them hands focus to nothing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "from-the-page");
+  const sidebar = sidebarOf(page);
+  const trigger = triggerOf(page);
+  const row = sidebar.getByRole("link", { name: "Inbox" });
+  await row.focus();
+  // Two presses before React draws again: it folds and opens again, and stays open.
+  await trigger.evaluate((button: HTMLElement) => {
+    button.click();
+    button.click();
+  });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  // The page folds it itself: no press asked for that, so focus is moved nowhere.
+  await page
+    .getByRole("button", { name: "Focus mode" })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+    });
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await finishMotion(sidebar);
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(trigger).not.toBeFocused();
+});
+
+test("a press the page refuses leaves nothing behind: a fold the page makes later hands focus to nothing", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "from-the-page");
+  const sidebar = sidebarOf(page);
+  const trigger = triggerOf(page);
+  const keep = page.getByRole("button", { name: "Keep open" });
+  const row = sidebar.getByRole("link", { name: "Inbox" });
+  await keep.click();
+  await expect(keep).toHaveAttribute("aria-pressed", "true");
+  // The keys ask for a fold from the row; the page refuses it.
+  await row.focus();
+  await pressKeys(page);
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(row).toBeFocused();
+  // Later, the page lets go and folds it itself: no press asked for that fold.
+  const press = async (name: string) => {
+    await page.getByRole("button", { name }).evaluate((button: HTMLElement) => {
+      button.click();
+    });
+  };
+  await press("Keep open");
+  await press("Focus mode");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await finishMotion(sidebar);
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(trigger).not.toBeFocused();
+});
+
+test("with reduced motion it folds and opens at once: nothing glides or fades", async ({
+  page,
+}) => {
+  await openExample(page, "sidebar", "collapsible");
+  const trigger = triggerOf(page);
+  const sidebar = sidebarOf(page);
+  const main = page.getByRole("main");
+  const nav = sidebar.getByRole("navigation", { name: "Main" });
+  const { left: start } = await spanOf(sidebar);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(await movingIn(sidebar)).toEqual([]);
+  const folded = await spanOf(main);
+  near(folded.left, start);
+  await expect(nav).toBeHidden();
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(await movingIn(sidebar)).toEqual([]);
+  await expect(nav).toBeVisible();
 });
 
 test("the keyboard's ring shows on a row, a nested row and the head's buttons, whole", async ({

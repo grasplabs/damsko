@@ -48,8 +48,14 @@ const layout = stylex.create({
     paddingInline: space["3"],
     boxShadow: `inset 0 calc(-1 * ${size.hairline}) 0 ${colors.border}`,
   },
+  // On a phone the page's two controls leave the title less than its words: it gives way, its
+  // words ending in an ellipsis.
   title: {
+    minWidth: 0,
     margin: 0,
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+    whiteSpace: "nowrap",
     fontFamily: font.sans,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
@@ -86,16 +92,22 @@ const FocusMode = () => {
 // read on the server) and, on a phone, whether its sheet is (`openMobile`, `onOpenMobileChange`);
 // choosing a place closes the sheet. The page's own control folds and opens it through
 // `useSidebar`: `setOpen` takes a value or, as React's setState, an updater, which builds on the
-// state the calls before it left.
+// state the calls before it left. Keeping the state, the page may also refuse a change: while Keep
+// open is pressed, it takes no fold, from the trigger, the keys or its own control.
 export default function SidebarFromThePage() {
   const [open, setOpen] = useState(true);
   const [menu, setMenu] = useState(false);
+  const [keptOpen, setKeptOpen] = useState(false);
   return (
     <div {...stylex.props(layout.frame)}>
       <SidebarProvider
         style={layout.provider}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          if (next || !keptOpen) {
+            setOpen(next);
+          }
+        }}
         openMobile={menu}
         onOpenMobileChange={setMenu}
       >
@@ -132,6 +144,16 @@ export default function SidebarFromThePage() {
             <SidebarTrigger />
             <h2 {...stylex.props(layout.title)}>Dashboard</h2>
             <FocusMode />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-pressed={keptOpen}
+              onClick={() => {
+                setKeptOpen((now) => !now);
+              }}
+            >
+              Keep open
+            </Button>
           </header>
         </SidebarInset>
       </SidebarProvider>

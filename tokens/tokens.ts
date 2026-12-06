@@ -1310,13 +1310,19 @@ export const groups: TokenGroup[] = [
             name: "ease",
             category: "duration",
             value: "cubic-bezier(0.22, 1, 0.36, 1)",
-            use: "The one ease-out: everything that enters, leaves or responds. Never ease-in.",
+            use: "The default ease-out: everything that enters, leaves or responds. Never ease-in.",
           },
           {
             name: "ease-in-out",
             category: "duration",
             value: "cubic-bezier(0.45, 0, 0.25, 1)",
             use: "Something already on screen that moves from one place to another.",
+          },
+          {
+            name: "ease-drawer",
+            category: "duration",
+            value: "cubic-bezier(0.32, 0.72, 0, 1)",
+            use: "A panel that moves its whole length beside the page, as a drawer does: quick off the mark, then a long, soft landing. The sidebar folding and opening.",
           },
           {
             name: "duration-hover",
@@ -3493,6 +3499,12 @@ export const groups: TokenGroup[] = [
             category: "size",
             value: "56px",
             use: "The width of a sidebar folded to its icons.",
+          },
+          {
+            name: "sidebar-fold",
+            category: "duration",
+            value: "{duration-mark}",
+            use: "How long the sidebar takes to fold away or to its icons, and to open, on ease-drawer: the page's edge, the rail and the sidebar's fade together.",
           },
           // Neutral greys, as the sidebar's other colours: with no theme they stand as written; in
           // a theme the ground is made from the theme's paper (tokens/model.ts).
