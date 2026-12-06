@@ -6,6 +6,7 @@ Every change a product sees, newest first. Versions follow [Semantic Versioning]
 
 The first release.
 
+- MessageScroller holds the row being read while you read back: opening or closing an answer's steps, or earlier turns coming in at their own height, leave it where it stands. `MessageScrollerItem` takes `aside`, for a row beside what is read (a day line, a way to earlier messages): never the one held nor the one the browser keeps in place, and laid out always, at its own size.
 - ChartLine takes `variant="peer"`: a second series of the same kind beside the value, long dashed and in the new peer colour (`chart-peer`, violet), its swatch in a legend dashed in the same colour. ChartXAxis takes `ticks`, the points along the bottom to name, each shown (each one of the data's x values).
 - 107 components, one file each: `src/components/<name>.tsx`, with `<name>.stylex.ts` where it defines markers or variables; data-table, data-grid and markdown are folders. The primitives run from accordion to tooltip, with markdown, snippet and data-grid among them.
 - NativeSelect, the browser's own select in the field's box (`NativeSelectOption`, `NativeSelectOptGroup`), and SortableList, a list put in order by hand by each item's handle, from the pointer, a finger or the keyboard (`SortableListItem`, `SortableListHandle`, on UI SDK's `createReorder`). Heading takes `ref` and `tabIndex={-1}`, a place for focus when the control that had it goes.

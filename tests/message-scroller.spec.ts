@@ -765,25 +765,38 @@ test("reading back, a jump to a row by a script holds that row, though a turn be
 test("at the very top, the row held taken out of the log, the next earlier turns still leave the turn being read where it was", async ({
   page,
 }) => {
-  await openExample(page, "message-scroller", "reading-back");
+  await openExample(page, "message-scroller", "script");
   const log = theLog(page);
-  await expect(log.getByText(/^Question 16:/u)).toBeAttached();
-  await standAt(page, log, "the very top");
-  const load = page.getByRole("button", { name: "Load earlier messages" });
-  await load.click();
-  await expect(log.getByText(/^Question 6:/u)).toBeAttached();
-  await settled(log);
-  // The row the follower held through that load, Question 11, taken out where it stands.
-  await page.evaluate(() => {
-    window.messageScrollerReadingBack?.remove("10-q");
+  await expect(log.getByText(/^Turn 39:/u)).toBeAttached();
+  // Let go of the end, then stand at the very top.
+  await log.focus();
+  await page.keyboard.press("PageUp");
+  await expect(
+    page.getByRole("button", { name: /Jump to latest/u })
+  ).toBeVisible();
+  await log.evaluate((node) => {
+    node.scrollTop = 0;
   });
-  await expect(log.getByText(/^Question 11:/u)).toHaveCount(0);
   await settled(log);
-  const answer = log.locator('[data-message-id="10"]');
-  const before = await yOf(log, answer);
-  await load.click();
-  await expect(log.getByText(/^Question 1:/u)).toBeAttached();
-  const after = await yOf(log, answer);
+  const older = log.locator('[data-message-id^="older-"]');
+  await page.evaluate(() => {
+    window.messageScrollerScript?.older();
+  });
+  await expect(older).toHaveCount(5);
+  await settled(log);
+  // The row the follower held through that load, Turn 0, taken out where it stands.
+  await page.evaluate(() => {
+    window.messageScrollerScript?.remove("0");
+  });
+  await expect(log.getByText(/^Turn 0:/u)).toHaveCount(0);
+  await settled(log);
+  const read = log.locator('[data-message-id="1"]');
+  const before = await yOf(log, read);
+  await page.evaluate(() => {
+    window.messageScrollerScript?.older();
+  });
+  await expect(older).toHaveCount(10);
+  const after = await yOf(log, read);
   expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
 });
 
