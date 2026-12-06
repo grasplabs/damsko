@@ -105,7 +105,7 @@ test("folded to its icons by the keys while focus is on a nested row the rail hi
   await expect(triggerOf(page)).toBeFocused();
 });
 
-test("opened from the page's trigger, which shows only while the sidebar is away, focus goes to the sidebar's own trigger as it slides in", async ({
+test("opened from the page's trigger, which shows only while the sidebar is away, focus goes to the sidebar's own trigger as the page glides off it", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -116,7 +116,7 @@ test("opened from the page's trigger, which shows only while the sidebar is away
   // Folded away with focus inside: the page's trigger, which now shows, takes it.
   const bar = triggerOf(page);
   await expect(bar).toBeFocused();
-  // Once it has slid away whole, opened again.
+  // Once it is folded away whole, opened again.
   await expect(own).toBeHidden();
   await page.keyboard.press("Enter");
   await expect(bar).toBeHidden();
@@ -1011,6 +1011,33 @@ test("pressed again while it folds, it opens again and focus stays where it was 
   expect(await movingIn(sidebar)).toEqual([]);
   await expect(row).toBeFocused();
 });
+
+// The page's own trigger goes as the sidebar opens: in one example the bar draws it no more, in the
+// shell's it is hidden.
+for (const [component, example] of [
+  ["sidebar", "basic"],
+  ["app-shell-01", "basic"],
+] as const) {
+  test(`${component}/${example}: pressed again while it opens from the page's trigger, focus goes back to that trigger`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await openExample(page, component, example);
+    const sidebar = sidebarOf(page);
+    await sidebar.getByRole("button", { name: TOGGLE }).focus();
+    await page.keyboard.press("Enter");
+    await finishMotion(sidebar);
+    const bar = triggerOf(page);
+    await expect(bar).toBeFocused();
+    // Opened from the page's trigger, which goes; pressed again before the page has glided off.
+    await page.keyboard.press("Enter");
+    await holdAt(sidebar, EARLY);
+    await pressKeys(page);
+    await finishMotion(sidebar);
+    await expect(bar).toHaveAttribute("aria-expanded", "false");
+    await expect(bar).toBeFocused();
+  });
+}
 
 test("with reduced motion it folds and opens at once: nothing glides or fades", async ({
   page,

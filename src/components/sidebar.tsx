@@ -1242,32 +1242,55 @@ export const SidebarProvider = ({
   const id = useId();
   const element = useRef<HTMLDivElement | null>(null);
 
-  // What held focus as the trigger or the keys folded or opened it. Once the change is
-  // drawn and the fold has run (none of it with reduced motion), if that went out of reach
-  // (folded away with it, hidden on the rail, or a trigger in the page that shows only while the
-  // sidebar is away), focus goes to a trigger still in reach, else to the open sidebar's current
-  // row; unless it folds or opens again first: every fold or opening starts its own turn, and one
-  // still waiting on its fold lets go.
-  const held = useRef<Element | null>(null);
+  // Where focus goes as the trigger or the keys fold or open it. Once the change is drawn and the
+  // fold has run (none of it with reduced motion), if what held focus went out of reach (folded
+  // away with it, hidden on the rail, or a trigger in the page that shows only while the sidebar is
+  // away), focus goes to a trigger still in reach, else to the open sidebar's current row. Every
+  // change of `open`, however made, is a turn of its own, and a hand-off still waiting on the turn
+  // before lets go. Until a hand-off lands, focus that fell to the page's body is still the place it
+  // fell from: pressed again before it lands, that place is what held focus, and if the new turn
+  // brings it back into reach, focus goes back to it.
+  const asked = useRef<{ from: Element | null; open: boolean } | null>(null);
+  const pending = useRef<Element | null>(null);
   const turns = useRef(0);
+  const shown = useRef(open);
   useEffect(() => {
-    const before = held.current;
-    held.current = null;
-    if (before === null || inReach(before)) {
+    if (shown.current === open) {
       return;
     }
+    shown.current = open;
+    turns.current += 1;
     const turn = turns.current;
+    const asking = asked.current;
+    asked.current = null;
+    // Changed by the trigger or the keys to this state; any other change hands nothing off.
+    const before = asking?.open === open ? asking.from : null;
+    pending.current = before;
+    if (before === null) {
+      return;
+    }
+    if (inReach(before)) {
+      pending.current = null;
+      if (
+        document.activeElement === document.body &&
+        before instanceof HTMLElement
+      ) {
+        before.focus();
+      }
+      return;
+    }
     const wrapper = element.current;
     const sidebar = wrapper?.querySelector<HTMLElement>(
       '[data-slot="sidebar"]'
     );
     const land = () => {
+      if (turn !== turns.current) {
+        return;
+      }
+      pending.current = null;
       const active = document.activeElement;
-      // Not after another turn, and not over a place the person moved focus to themselves meanwhile.
-      if (
-        turn !== turns.current ||
-        (active !== null && active !== before && active !== document.body)
-      ) {
+      // Not over a place the person moved focus to themselves meanwhile.
+      if (active !== null && active !== before && active !== document.body) {
         return;
       }
       const trigger = [
@@ -1294,8 +1317,14 @@ export const SidebarProvider = ({
       setOpenMobile((now) => !now);
       return;
     }
-    held.current = document.activeElement;
-    turns.current += 1;
+    const active = document.activeElement;
+    asked.current = {
+      from:
+        active === document.body && pending.current !== null
+          ? pending.current
+          : active,
+      open: !open,
+    };
     setOpen((now) => !now);
   };
 
