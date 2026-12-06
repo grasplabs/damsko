@@ -149,22 +149,19 @@ const SQUARE_PADDING = `calc((${ROW} - ${ICON}) / 2)`;
 const SEGMENT_INSET = "2px";
 const SEGMENT_CORNER = `calc(min(${radius.xl}, calc((${ACTION} + 2 * ${SEGMENT_INSET}) / 2)) - ${SEGMENT_INSET})`;
 // The sidebar's state as its parts read it: one that folds to its icons, folded (either way), and
-// folded away under the page, on the start side or the end side. Each a function the compiler
-// calls, as it reads the styles: a call of `stylex.when` itself has no value when the page runs.
+// folded away under the page, on either side or on the start side or the end side. Each a function
+// the compiler calls, as it reads the styles: a call of `stylex.when` itself has no value when the
+// page runs.
+const AWAY = '[data-state="collapsed"][data-collapsible="offcanvas"]';
 const iconSidebar = () =>
   stylex.when.ancestor('[data-collapsible="icon"]', sidebarMarker);
 const folded = () =>
   stylex.when.ancestor('[data-state="collapsed"]', sidebarMarker);
+const away = () => stylex.when.ancestor(AWAY, sidebarMarker);
 const awayAtStart = () =>
-  stylex.when.ancestor(
-    '[data-state="collapsed"][data-collapsible="offcanvas"][data-side="start"]',
-    sidebarMarker
-  );
+  stylex.when.ancestor(`${AWAY}[data-side="start"]`, sidebarMarker);
 const awayAtEnd = () =>
-  stylex.when.ancestor(
-    '[data-state="collapsed"][data-collapsible="offcanvas"][data-side="end"]',
-    sidebarMarker
-  );
+  stylex.when.ancestor(`${AWAY}[data-side="end"]`, sidebarMarker);
 // A row with an action of its own (SidebarMenuAction): while the pointer is anywhere on it, and
 // while the action's menu is open, the row keeps its hover and the action takes the ink, as the
 // original's row and its dots. A row holding a nested list does not light up from a nested row.
@@ -235,7 +232,7 @@ const styles = stylex.create({
   // narrows to the rail.
   aside: {
     position: "relative",
-    zIndex: -1,
+    zIndex: { default: null, ':is([data-collapsible="offcanvas"])': -1 },
     display: { default: "flex", [BELOW]: "none" },
     flexShrink: 0,
     alignSelf: "stretch",
@@ -311,9 +308,9 @@ const styles = stylex.create({
     fontFamily: font.sans,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
-    // Folding away, it fades and drifts a little towards its side as the page covers it, done
-    // before the page lands; opening, it comes back a beat after the page starts to move off it.
-    opacity: { default: null, [awayAtStart()]: 0, [awayAtEnd()]: 0 },
+    // Folding away, it fades and drifts a little towards its side as the page covers it; opening,
+    // it comes back as the page moves off it. Both start with the page and end before it lands.
+    opacity: { default: null, [away()]: 0 },
     translate: {
       default: null,
       [awayAtStart()]: {
@@ -328,11 +325,6 @@ const styles = stylex.create({
     transitionProperty: "opacity, translate",
     transitionDuration: motionVars.ui,
     transitionTimingFunction: duration.ease,
-    transitionDelay: {
-      default: motionVars.stagger,
-      [awayAtStart()]: "0s",
-      [awayAtEnd()]: "0s",
-    },
   },
   inner: {
     boxSizing: "border-box",
@@ -1253,7 +1245,8 @@ export const SidebarProvider = ({
   // drawn and the fold has run (none of it with reduced motion), if that went out of reach
   // (folded away with it, hidden on the rail, or a trigger in the page that shows only while the
   // sidebar is away), focus goes to a trigger still in reach, else to the open sidebar's current
-  // row; unless it folds or opens again first, which starts its own turn.
+  // row; unless it folds or opens again first: every fold or opening starts its own turn, and one
+  // still waiting on its fold lets go.
   const held = useRef<Element | null>(null);
   const turns = useRef(0);
   useEffect(() => {
@@ -1262,7 +1255,6 @@ export const SidebarProvider = ({
     if (before === null || inReach(before)) {
       return;
     }
-    turns.current += 1;
     const turn = turns.current;
     const wrapper = element.current;
     const sidebar = wrapper?.querySelector<HTMLElement>(
@@ -1302,6 +1294,7 @@ export const SidebarProvider = ({
       return;
     }
     held.current = document.activeElement;
+    turns.current += 1;
     setOpen((now) => !now);
   };
 
