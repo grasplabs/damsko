@@ -59,8 +59,10 @@ import { Button } from "./button";
 import { useFieldControl } from "./field";
 import {
   fieldWiringOf,
+  namesOf,
   nativeInputOf,
   outOfUse,
+  useFormReset,
   useHandover,
 } from "./file-upload-handover";
 import { Progress } from "./progress";
@@ -767,10 +769,17 @@ export const FileUpload = ({
   const { sending, send, drop } = useSending(onUpload, words, setSaid);
   // oxlint-disable-next-line react/hook-use-state -- a controller made once, never replaced
   const [files] = useState(createFileInputController);
+  const root = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLInputElement>(null);
   // Until the page runs its script, the browser's own file input does the work.
-  const mounted = useHandover(native, () => {
+  const mounted = useHandover(native, files, () => {
     files.focus();
+  });
+  // Its form put back: its refusals go, and what was said of them, though no file was taken to put
+  // back; the same refusal again is said again.
+  useFormReset(root, () => {
+    setErrors([]);
+    setSaid("");
   });
   const descriptionId = useId();
   // The name it is sent under, its own or its Field's; and, until the script runs, the Field's
@@ -778,14 +787,7 @@ export const FileUpload = ({
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
   const off = outOfUse(disabled, field);
-
-  useEffect(() => {
-    // Files chosen before the script ran move over to the live field.
-    const early = native.current?.files;
-    if (early && early.length > 0) {
-      files.addFiles(early);
-    }
-  }, [files]);
+  const names = namesOf({ sentAs, savesItsOwn: Boolean(onUpload), mounted });
 
   const change = (next: File[], details: FileInputValueChangeDetails) => {
     drop(details.removed);
@@ -818,7 +820,7 @@ export const FileUpload = ({
         slot: "file-upload-input",
         wiring: fieldWiringOf({ field, describedBy: limitsId }),
         "aria-label": words.select,
-        name: onUpload ? undefined : sentAs,
+        name: names.native,
         accept,
         multiple,
         required,
@@ -863,16 +865,18 @@ export const FileUpload = ({
   );
 
   return (
-    <div data-slot="file-upload" {...stylex.props(styles.root, style)}>
+    <div
+      ref={root}
+      data-slot="file-upload"
+      {...stylex.props(styles.root, style)}
+    >
       <FileInput
         multiple={multiple}
         accept={accept}
         maxSize={maxFileSize}
         maxFiles={maxFiles}
-        // With `onUpload` the files are sent by it, not with the form; and until the script runs,
-        // the browser's own input alone carries the name and `required`. An empty name, not none:
-        // with none, File Input takes its Field's, and its own input would be sent too.
-        name={onUpload || !mounted ? "" : sentAs}
+        // Until the script runs, the browser's own input alone carries `required`.
+        name={names.live}
         required={mounted && required}
         disabled={off}
         value={value}
