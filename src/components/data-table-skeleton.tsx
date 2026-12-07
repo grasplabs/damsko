@@ -1,10 +1,11 @@
 // DataTableSkeleton: a data table while its rows load, in StyleX, with no table library under it.
-// DataTable draws its placeholder rows with DataTablePlaceholders while it is `loading`; a page that
-// waits for the table's own code (a route's pending state) draws the whole of it here, its head's
-// names over a page of placeholder rows, as the table will stand, so nothing moves when it comes.
-// Its columns are the table's own (`id`, `header`, `align`, `hideBelow`, `skeleton`, `sortable`),
-// and so are its `defaultSort`, `density` and `pageSize`: a page hands both the same. Nothing in it
-// can be pressed or reached until the table is there (`inert`).
+// A page that waits for the table's own code (a route's pending state) draws the whole of it here:
+// its head's names over a page of placeholder rows, as the table will stand while it loads. Its
+// columns are the table's own (DataTableColumn is built on DataTableSkeletonColumn), and so are its
+// `defaultSort`, `density`, `pageSize`, `selectable` and whether rows have actions: a page hands
+// both the same. The table's bar (search, filters, View, export) is the page's to place. Nothing in
+// it can be pressed or reached until the table is there (`inert`). DataTableSkeletonRows is its
+// rows alone, which DataTable draws while it is `loading`.
 //
 //   <DataTableSkeleton
 //     aria-label="Members"
@@ -19,12 +20,15 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent } from "react";
 
 import { useI18n } from "../lib/i18n";
+import { EllipsisIcon, Icon } from "../lib/icons";
 import { visuallyHidden } from "../lib/styles";
-import { size, space } from "../lib/tokens.stylex";
+import { media, size, space } from "../lib/tokens.stylex";
+import type { LayoutStyle } from "../lib/utils";
 import { skeletonVars } from "../lib/vars.stylex";
+import { Button } from "./button";
 import { Skeleton } from "./skeleton";
 import {
   Table,
@@ -36,18 +40,36 @@ import {
 } from "./table";
 import type { TableDensity, TablePin } from "./table";
 
-/** A column as its placeholder shows it: the table's own words for it. */
+/**
+ * What a column is and how it stands, before any row is there: the fields of DataTableColumn that
+ * shape the table's head and rows, so the skeleton and the table read the same ones.
+ */
 export interface DataTableSkeletonColumn {
+  /** A short, unique name for the column in code ("pages"). */
   id: string;
+  /** The column's name in its head, short and in sentence case ("Last edited"). */
   header: string;
-  align?: "start" | "center" | "end";
-  hideBelow?: "sm" | "md";
-  /** `person` waits as a person's cell does: a picture's circle and two lines. @default "line" */
-  skeleton?: "line" | "person";
-  /** Held in place while the rest scrolls sideways, as the table holds it. */
-  pin?: TablePin;
-  /** Its name sorts, as the table's does: its head stands with the sort's mark. @default false */
+  /** `end` for figures, so they line up. @default "start" */
+  align?: "start" | "end";
+  /** Its name can be pressed to sort the rows by it, and again to turn the order over. @default false */
   sortable?: boolean;
+  /**
+   * Its shape while the rows load: `person` waits as a person's cell does, a picture's circle and
+   * two lines (a name and its email), so the row stands as tall as it will.
+   * @default "line"
+   */
+  skeleton?: "line" | "person";
+  /**
+   * It starts hidden: in the table with `columnVisibilityFeature` (the View menu shows it), in the
+   * skeleton left out. Never the first column.
+   * @default false
+   */
+  hidden?: boolean;
+  /**
+   * It goes when the table's own box is narrower than the `sm` (40rem) or `md` (48rem) breakpoint,
+   * its head and its cells. Never the column a fact lives in alone, and never the first column.
+   */
+  hideBelow?: "sm" | "md";
 }
 
 /** The order the rows stand in. */
@@ -58,14 +80,29 @@ export interface DataTableSort {
   order: "ascending" | "descending";
 }
 
-/** The table's box and the box its rows stand in, for DataTable and its skeleton alike. */
-export const dataTableBox = stylex.create({
-  root: { display: "grid", gap: space[3], width: "100%", minWidth: 0 },
-  // The table's own box, which keeps its last height while rows are on their way.
-  hold: { minWidth: 0 },
-});
+const COARSE = media.pointerCoarse;
 
 const styles = stylex.create({
+  // A column's menu after its name, where DataTable draws it.
+  after: {
+    display: "inline-flex",
+    alignItems: "center",
+    verticalAlign: "middle",
+    marginInlineStart: { default: space[1], [COARSE]: space[3] },
+    position: { default: null, [COARSE]: "relative" },
+    zIndex: { default: null, [COARSE]: 1 },
+    marginInlineEnd: { default: null, [COARSE]: space[1] },
+  },
+  // The table's box, as DataTable's.
+  root: { display: "grid", gap: space[3], width: "100%", minWidth: 0 },
+  hold: { minWidth: 0 },
+  // A row's checkbox, as wide and tall as DataTable's: its reach less the cell's padding, a line
+  // of the table's text tall.
+  pick: {
+    display: "block",
+    width: `calc(${size.tapTarget} - ${space.tableCellInline})`,
+    height: size.tableTextLine,
+  },
   // A placeholder's line, a line tall, the lead longer than the rest, on its column's side.
   waiting: {
     display: "block",
@@ -129,35 +166,56 @@ const Waiting = ({
     </span>
   );
 
+// The checkbox's column where the table lays itself out: a width it cannot fit, so it is as narrow
+// as its box, as DataTable's.
+const NARROW = 1;
+
+/** Every prop DataTableSkeletonRows takes. */
+export interface DataTableSkeletonRowsProps {
+  /** The columns shown, in order. */
+  columns: readonly DataTableSkeletonColumn[];
+  /** How many rows stand. */
+  count: number;
+  /** A checkbox's column first, as the table's rows have with `selectable`. @default false */
+  selectable?: boolean;
+  /** An actions column last, as the table's rows have with `rowActions`. @default false */
+  rowActions?: boolean;
+  /** Where the table holds a column in place (its pinning), the place it is held at. */
+  pinOf?: (column: string) => TablePin | undefined;
+  /** Where the table holds its checkbox's column in place. */
+  selectPin?: TablePin;
+}
+
 /**
- * Placeholders in the rows' place, each a row's height, so nothing moves when the rows come.
- * `before` and `after` are a row's cells before and after its columns (a checkbox's, actions').
+ * Placeholder rows, each a row's height, in the rows' place: a person's shape, or a line on its
+ * column's side, under each column. DataTable draws them while it is `loading`.
  */
-export const DataTablePlaceholders = ({
+export const DataTableSkeletonRows = ({
   columns,
   count,
-  before,
-  after,
-}: {
-  columns: readonly DataTableSkeletonColumn[];
-  count: number;
-  before?: ReactNode;
-  after?: ReactNode;
-}) =>
+  selectable = false,
+  rowActions = false,
+  pinOf,
+  selectPin,
+}: DataTableSkeletonRowsProps) =>
   Array.from({ length: count }, (_, index) => (
     <TableRow key={`waiting-${String(index)}`}>
-      {before}
+      {selectable && (
+        <TableCell pin={selectPin}>
+          <span {...stylex.props(styles.pick)} />
+        </TableCell>
+      )}
       {columns.map((column, at) => (
         <TableCell
           key={column.id}
-          pin={column.pin}
+          pin={pinOf?.(column.id)}
           align={column.align}
           hideBelow={column.hideBelow}
         >
           <Waiting column={column} lead={at === 0} />
         </TableCell>
       ))}
-      {after}
+      {rowActions && <TableCell align="end" />}
     </TableRow>
   ));
 
@@ -183,6 +241,18 @@ export interface DataTableSkeletonProps {
   pageSize?: number;
   /** What a row is called, as the table's own. */
   unit?: { one: string; other: string };
+  /** A checkbox's column first, as the table has with `selectable`. @default false */
+  selectable?: boolean;
+  /** An actions column last, as the table has with `rowActions`. @default false */
+  rowActions?: boolean;
+  /**
+   * Each head holds its column's menu after its name, as the table's do with
+   * `columnVisibilityFeature`, `columnOrderingFeature` or `columnPinningFeature`.
+   * @default false
+   */
+  columnMenus?: boolean;
+  /** Its size and place in the page's layout, as the table's own. */
+  style?: LayoutStyle;
 }
 
 /** A data table while its rows, or its own code, are on their way: its head over a page of placeholders. */
@@ -193,33 +263,46 @@ export const DataTableSkeleton = ({
   density,
   pageSize,
   unit,
+  selectable = false,
+  rowActions = false,
+  columnMenus = false,
+  style,
 }: DataTableSkeletonProps) => {
   const { dataTable: words } = useI18n();
+  // The columns the table shows at first: a hidden one is left out, never the first.
+  const shown = columns.filter(
+    (column, index) => index === 0 || column.hidden !== true
+  );
   let sort: readonly DataTableSort[] = [];
   if (defaultSort !== undefined) {
     sort = "key" in defaultSort ? [defaultSort] : defaultSort;
   }
   return (
-    <div
-      data-slot="data-table"
+    // A region named as the table, so its name is there while the table under it is not (inert);
+    // its status stands outside what is busy, so it is said, as UI SDK's lists and their status.
+    <section
+      data-slot="data-table-skeleton"
       aria-label={label}
-      aria-busy
-      {...stylex.props(dataTableBox.root)}
+      {...stylex.props(styles.root, style)}
     >
       <output {...stylex.props(visuallyHidden)}>
         {words.loading((unit ?? words.unit).other)}
       </output>
-      <div inert {...stylex.props(dataTableBox.hold)}>
+      <div inert aria-busy="true" {...stylex.props(styles.hold)}>
         <Table aria-label={label} density={density}>
           <TableHeader>
             <TableRow>
-              {columns.map((column) => {
+              {selectable && (
+                <TableHead width={NARROW}>
+                  <span {...stylex.props(styles.pick)} />
+                </TableHead>
+              )}
+              {shown.map((column) => {
                 const at = sort.findIndex((by) => by.key === column.id);
                 return (
                   <TableHead
                     key={column.id}
                     align={column.align}
-                    pin={column.pin}
                     column={column.id}
                     hideBelow={column.hideBelow}
                     sortDirection={
@@ -231,18 +314,37 @@ export const DataTableSkeleton = ({
                       sort.length > 1 && at !== -1 ? at + 1 : undefined
                     }
                     onSort={column.sortable === true ? sortsNothing : undefined}
+                    actions={
+                      columnMenus ? (
+                        <span {...stylex.props(styles.after)}>
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={words.columnMenu(column.header)}
+                          >
+                            <Icon icon={EllipsisIcon} />
+                          </Button>
+                        </span>
+                      ) : undefined
+                    }
                   >
                     {column.header}
                   </TableHead>
                 );
               })}
+              {rowActions && <TableHead />}
             </TableRow>
           </TableHeader>
           <TableBody>
-            <DataTablePlaceholders columns={columns} count={pageSize ?? 5} />
+            <DataTableSkeletonRows
+              columns={shown}
+              count={pageSize ?? 5}
+              selectable={selectable}
+              rowActions={rowActions}
+            />
           </TableBody>
         </Table>
       </div>
-    </div>
+    </section>
   );
 };

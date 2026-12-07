@@ -95,8 +95,11 @@ import { Badge } from "../badge";
 import { Button } from "../button";
 import { Checkbox } from "../checkbox";
 import type { CheckedState } from "../checkbox";
-import { DataTablePlaceholders, dataTableBox } from "../data-table-skeleton";
-import type { DataTableSort } from "../data-table-skeleton";
+import { DataTableSkeletonRows } from "../data-table-skeleton";
+import type {
+  DataTableSkeletonColumn,
+  DataTableSort,
+} from "../data-table-skeleton";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -167,12 +170,11 @@ import type {
 
 // ---- The public types ----------------------------------------------------------------------------
 
-/** One column: what it is called, what it holds, and how it shows. */
-export interface DataTableColumn<Row> {
-  /** A short, unique name for the column in code ("pages"). */
-  id: string;
-  /** The column's name in its head, short and in sentence case ("Last edited"). */
-  header: string;
+/**
+ * One column: what it is called, what it holds, and how it shows. Its name, side, sort, shape while
+ * loading and when it is hidden are DataTableSkeletonColumn's, which the skeleton reads too.
+ */
+export interface DataTableColumn<Row> extends DataTableSkeletonColumn {
   /** The row's value in this column: what it sorts by, and what a search looks in. */
   value: (row: Row) => string | number;
   /**
@@ -183,8 +185,6 @@ export interface DataTableColumn<Row> {
   text?: (row: Row) => string;
   /** How the value shows, when the plain value is not enough: a badge, a link. */
   cell?: (row: Row) => ReactNode;
-  /** `end` for figures, so they line up. @default "start" */
-  align?: "start" | "end";
   /**
    * Its cell holds a small control (a Select, a Switch, a button): the control stands in a box one
    * line of the table's text tall, so the row keeps its height at every density. In a row that
@@ -198,23 +198,8 @@ export interface DataTableColumn<Row> {
    * @default false
    */
   wrap?: boolean;
-  /** Its name can be pressed to sort the rows by it, and again to turn the order over. @default false */
-  sortable?: boolean;
-  /**
-   * Its shape while the table is `loading`: `person` waits as a person's cell does, a picture's
-   * circle and two lines (a name and its email), so the row stands as tall as it will.
-   * @default "line"
-   */
-  skeleton?: "line" | "person";
-  /** It starts hidden, with `columnVisibilityFeature`; the View menu shows it. @default false */
-  hidden?: boolean;
   /** It starts held at the start or the end, with `columnPinningFeature`. */
   pinned?: "start" | "end";
-  /**
-   * It goes when the table's own box is narrower than the `sm` (40rem) or `md` (48rem) breakpoint,
-   * its head and its cells. Never the column a fact lives in alone, and never the first column.
-   */
-  hideBelow?: "sm" | "md";
   /** More about the column, in a tooltip behind an info mark beside its name: a sentence or two. */
   description?: string;
   /**
@@ -435,6 +420,9 @@ const endLine = (color: string, side: "left" | "right") =>
   `linear-gradient(to ${side}, ${color} ${size.lineStrong}, transparent ${size.lineStrong})`;
 
 const styles = stylex.create({
+  root: { display: "grid", gap: space[3], width: "100%", minWidth: 0 },
+  // The table's own box, which keeps its last height while rows are on their way.
+  hold: { minWidth: 0 },
   keeps: (height: string) => ({ minHeight: height }),
   // A control's height whether or not rows are selected, so the table under it never moves.
   bar: {
@@ -2404,7 +2392,7 @@ const DataRow = <Row extends RowData>({
   const selected = model.isSelected(row.id);
   const name = model.name(row);
   // What can be done to this row: none leaves its cell empty, with no menu to open.
-  const rowActions = props.rowActions?.(row.original);
+  const rowActions = props.rowActions?.(row.original) ?? none;
   return (
     <>
       <TableRow
@@ -2445,9 +2433,12 @@ const DataRow = <Row extends RowData>({
             detail={detail !== undefined}
           />
         ))}
-        {rowActions !== undefined &&
+        {props.rowActions !== undefined &&
           (rowActions.length === 0 ? (
-            <TableCell />
+            <TableCell align="end">
+              {/* Where focus finds this row after an action, though it has no menu. */}
+              <span data-row-actions={row.id} />
+            </TableCell>
           ) : (
             <TableCell align="end">
               <span data-row-actions={row.id} {...stylex.props(styles.inLine)}>
@@ -2503,27 +2494,16 @@ const Placeholders = <Row extends RowData>({
   ctx: Ctx<Row>;
   count: number;
 }) => (
-  <DataTablePlaceholders
-    columns={model.shown.map((column) => {
+  <DataTableSkeletonRows
+    columns={model.shown.flatMap((column) => {
       const meta = model.columnOf(column.id);
-      return {
-        id: column.id,
-        header: meta?.header ?? column.id,
-        align: meta?.align,
-        hideBelow: meta?.hideBelow,
-        skeleton: meta?.skeleton,
-        pin: model.pinOf(column.id),
-      };
+      return meta === undefined ? [] : [meta];
     })}
     count={count}
-    before={
-      props.selectable === true && (
-        <TableCell pin={model.selectPin}>
-          <span {...stylex.props(styles.pick)} />
-        </TableCell>
-      )
-    }
-    after={props.rowActions !== undefined && <TableCell />}
+    selectable={props.selectable === true}
+    rowActions={props.rowActions !== undefined}
+    pinOf={model.pinOf}
+    selectPin={model.selectPin}
   />
 );
 
@@ -2749,10 +2729,11 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const unit = props.unit ?? words.unit;
   const { model, holder } = useDataTable(props);
   // Focus never falls back to the page after an action. What held focus when an action was asked
-  // or done takes it back once the change is drawn. A row's action gives it to its row's actions,
-  // or, when the action took the row away, to the next row's (its target, if it opens), else the
-  // one before. If that is gone too (the bar leaves when nothing is selected any more), the head's
-  // checkbox takes it, the nearest control that is always there, else the table's own box.
+  // or done takes it back once the change is drawn. A row's action gives it to its row's actions
+  // (its target, when the action left it none), or, when the action took the row away, to the next
+  // row that has either (its target first), else the one before; a row with neither is passed. If
+  // that is gone too (the bar leaves when nothing is selected any more), the head's checkbox takes
+  // it, the nearest control that is always there, else the table's own box.
   const back = useRef<HTMLElement | null>(null);
   const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
   const settle = useRef(false);
@@ -2766,21 +2747,27 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
     back.current = null;
     rowBack.current = null;
     const root = holder.current;
+    // A row, by its id: every row of a table with row actions holds its mark, a menu or none.
+    const rowOf = (id: string) =>
+      root
+        ?.querySelector(`[data-row-actions="${CSS.escape(id)}"]`)
+        ?.closest("tr");
     const actionsOf = (id: string) =>
-      root?.querySelector<HTMLElement>(
-        `[data-row-actions="${CSS.escape(id)}"] button`
-      );
+      rowOf(id)?.querySelector<HTMLElement>("[data-row-actions] button");
+    const targetOf = (id: string) =>
+      rowOf(id)?.querySelector<HTMLElement>("[data-row-target]");
+    // What in another row can take focus: its target, if it opens, else its menu.
+    const reachOf = (id: string) => targetOf(id) ?? actionsOf(id);
     const at = from === null ? -1 : from.ids.indexOf(from.id);
     const beside = [
       ...(from?.ids.slice(at + 1) ?? none),
       ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
     ]
-      .map(actionsOf)
+      .map(reachOf)
       .find((each) => each !== null && each !== undefined);
     const next =
       (was?.isConnected === true ? was : undefined) ??
-      (from === null ? undefined : actionsOf(from.id)) ??
-      beside?.closest("tr")?.querySelector<HTMLElement>("[data-row-target]") ??
+      (from === null ? undefined : (actionsOf(from.id) ?? targetOf(from.id))) ??
       beside ??
       root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
       root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]");
@@ -2882,7 +2869,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
       ref: holder,
       "aria-label": label,
       "aria-busy": props.loading === true ? true : undefined,
-      ...stylex.props(dataTableBox.root, props.style),
+      ...stylex.props(styles.root, props.style),
       children: (
         <>
           <output {...stylex.props(visuallyHidden)}>{status}</output>
@@ -2900,7 +2887,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
           )}
           <div
             {...stylex.props(
-              dataTableBox.hold,
+              styles.hold,
               kept !== null && styles.keeps(`${String(kept)}px`)
             )}
           >

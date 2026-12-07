@@ -1378,8 +1378,8 @@
       "DataTableSkeletonProps",
       "DataTableSkeletonColumn",
       "DataTableSort",
-      "DataTablePlaceholders",
-      "dataTableBox"
+      "DataTableSkeletonRows",
+      "DataTableSkeletonRowsProps"
     ]
   },
   "inline-edit": {

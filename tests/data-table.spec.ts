@@ -675,8 +675,10 @@ test("a row with nothing to do has no menu at its end, its cell kept, and the ro
   await table
     .getByRole("button", { name: "Actions for Quarterly summary" })
     .click();
-  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Rename" })).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   // Every row as many cells as the head has columns, and as tall as the row with the menu (to
   // within the pixel a row's edge is snapped to).
   const cells = await rows.evaluateAll((all) =>
@@ -691,4 +693,20 @@ test("a row with nothing to do has no menu at its end, its cell kept, and the ro
   for (const height of heights) {
     expect(Math.abs(height - withMenu)).toBeLessThanOrEqual(1);
   }
+});
+
+test("an action that takes its row away gives focus to the next row, though that row has no menu", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "some-actions");
+  const table = page.getByRole("table", { name: "Reports" });
+  await table
+    .getByRole("button", { name: "Actions for Quarterly summary" })
+    .click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  // The next report, which only opens: its link, not the page.
+  await expect(
+    table.getByRole("link", { name: "Supplier list for the spring" })
+  ).toBeFocused();
 });
