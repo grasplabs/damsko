@@ -54,11 +54,16 @@ const fold = (
 
 /**
  * Runs the script on a pretend page, with what is kept (the sidebar's own under "app", a group's
- * fold under "app:name") and how far the page is read. The page holds one sidebar, and two groups
- * that fold: "projects" drawn open, "teams" drawn folded.
+ * fold under "app:name") and how far the page is read. The page holds one sidebar, drawn open, that
+ * folds `collapsible` (away by default), and two groups that fold: "projects" drawn open, "teams"
+ * drawn folded.
  */
-const run = (kept: Record<string, string>, readyState: string) => {
-  const sidebar = { dataset: { state: "expanded" } };
+const run = (
+  kept: Record<string, string>,
+  readyState: string,
+  collapsible = "offcanvas"
+) => {
+  const sidebar = { dataset: { state: "expanded", collapsible }, inert: false };
   const projects = panelOf(null);
   const teams = panelOf("");
   const projectsLabel = label("true");
@@ -93,6 +98,7 @@ const run = (kept: Record<string, string>, readyState: string) => {
   });
   return {
     state: sidebar.dataset.state,
+    inert: sidebar.inert,
     projects: projects.hidden,
     teams: teams.hidden,
     labels: [projectsLabel.expanded, teamsLabel.expanded],
@@ -109,11 +115,21 @@ describe(sidebarStateScript, () => {
   test("once the page is read it sets them once, and watches nothing", () => {
     expect(run({ app: "false" }, "complete")).toStrictEqual({
       state: "collapsed",
+      inert: true,
       projects: null,
       teams: "",
       labels: ["true", "false"],
       asked: [SIDEBARS, FOLDS],
       watching: 0,
+    });
+  });
+
+  test("folded away it is out of reach, open or folded to its icons in reach", () => {
+    expect(run({ app: "false" }, "complete").inert).toBeTruthy();
+    expect(run({ app: "true" }, "complete").inert).toBeFalsy();
+    expect(run({ app: "false" }, "complete", "icon")).toMatchObject({
+      state: "collapsed",
+      inert: false,
     });
   });
 
