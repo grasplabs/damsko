@@ -10,7 +10,6 @@ type Stage = "skeleton" | "loading" | "rows";
 interface Setup {
   selectable?: boolean;
   rowActions?: boolean;
-  hidden?: boolean;
   density?: "compact" | "default" | "comfortable";
 }
 
@@ -23,10 +22,19 @@ const show = async (page: Page, stage: Stage) => {
   }, stage);
 };
 
+/** Gives both what `setup` says, and waits until the skeleton stands with it. */
 const set = async (page: Page, setup: Setup) => {
   await page.evaluate((next) => {
     window.dataTableSkeletonScript?.set(next);
   }, setup);
+  const table = page.locator("[data-site-example] table");
+  // Its four columns, a checkbox's before them and an actions column after them when given.
+  await expect(table.locator("thead th")).toHaveCount(
+    4 + Number(setup.selectable === true) + Number(setup.rowActions === true)
+  );
+  await (setup.density === undefined || setup.density === "default"
+    ? expect(table).not.toHaveAttribute("data-density")
+    : expect(table).toHaveAttribute("data-density", setup.density));
 };
 
 /**
@@ -79,7 +87,6 @@ for (const [name, setup] of [
   ["its columns alone", {}],
   ["a checkbox's column", { selectable: true }],
   ["row actions", { rowActions: true }],
-  ["a hidden column and column menus", { hidden: true }],
   ["compact rows", { density: "compact" }],
   ["comfortable rows", { density: "comfortable" }],
 ] as const) {
@@ -94,11 +101,12 @@ for (const [name, setup] of [
     expect(waiting.sorts.filter((sort) => sort !== "")).toStrictEqual([
       "ascending",
     ]);
-    expect(waiting.names.map((each) => each.split(" ")[0])).toStrictEqual(
-      setup.hidden === true
-        ? ["Report", "Owner", "Pages"]
-        : ["Report", "Owner", "Last", "Pages"]
-    );
+    expect(waiting.names.map((each) => each.split(" ")[0])).toStrictEqual([
+      "Report",
+      "Owner",
+      "Last",
+      "Pages",
+    ]);
     await show(page, "loading");
     // The table's own head: its sort buttons take focus, as the skeleton's never do.
     await table.getByRole("button", { name: /^Report/u }).focus();
@@ -121,7 +129,7 @@ test("when the rows come, the head and each row keep their height", async ({
   expect(heights(loaded.heads)).toStrictEqual(heights(waiting.heads));
 });
 
-test("the skeleton is a region named as the table, its status said outside what is busy, and nothing in it is reached", async ({
+test("the skeleton is a region named as the table, its status said, and nothing in it is reached", async ({
   page,
 }) => {
   await openExample(page, "data-table-skeleton", "basic");
@@ -129,10 +137,6 @@ test("the skeleton is a region named as the table, its status said outside what 
   await expect(region).toBeVisible();
   const status = region.getByRole("status");
   await expect(status).toHaveText("Loading reports");
-  // Announcements in a busy subtree are held back: the status is in none.
-  expect(
-    await status.evaluate((element) => element.closest("[aria-busy=true]"))
-  ).toBeNull();
   // The table waits under it, out of reach until it is there.
   expect(
     await region

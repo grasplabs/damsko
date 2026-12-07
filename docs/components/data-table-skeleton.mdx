@@ -13,7 +13,7 @@ description: A data table while its own code and rows are on their way, standing
 
 ## Basic usage
 
-For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the table's own `columns`, `defaultSort`, `density`, `pageSize` and `unit`, and the table's switches that change its layout: `selectable` for a checkbox's column, `rowActions` for an actions column, `columnMenus` for a menu in each head (the table's View, ordering and pinning features). A column `hidden` at first is left out, as the table leaves it out with the View feature. Its head, its sort's marks and its rows then stand as the table's while `loading`. Nothing in it can be pressed or reached until the table is there.
+For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the columns the table shows at first (the table's own, of which it reads `id`, `header`, `align`, `sortable`, `skeleton` and `hideBelow`), the table's `defaultSort`, `density`, `pageSize` and `unit`, and what changes its layout: `selectable` for a checkbox's column, and the table's own `rowActions` for an actions column. Its head, its sort's marks and its rows then stand as the table's while `loading`. Nothing in it can be pressed or reached until the table is there. With column features on (View, ordering, pinning), each of the table's heads also carries a menu the skeleton does not draw.
 
 The table's bar (search, filters, View, export, the selection's actions) is not drawn: it is the page's to place above the skeleton, or the rows move down by its height when the table comes. A column's info mark is not drawn either.
 
@@ -46,10 +46,8 @@ The table's bar (search, filters, View, export, the selection's actions) is not 
       note: "a page of rows, or 5",
     },
     {
-      key: "A checkbox's, actions' and menus' room",
-      value:
-        "As the table's, with `selectable`, `rowActions` and `columnMenus`",
-      note: "a hidden column is left out",
+      key: "A checkbox's and actions' room",
+      value: "As the table's, with `selectable` and `rowActions`",
     },
     {
       key: "A sortable column's name",
@@ -79,7 +77,7 @@ The table's bar (search, filters, View, export, the selection's actions) is not 
     {
       key: "What waits",
       value:
-        "The table under it, `inert` and `aria-busy`; the status stands outside it, so it is said",
+        "The table under it, `inert`; the status stands outside it, so it is said",
     },
   ]}
 />
@@ -96,16 +94,10 @@ The table's bar (search, filters, View, export, the selection's actions) is not 
   source="src/components/data-table-skeleton.tsx"
   type="DataTableSkeletonProps"
 />
-<Props
-  source="src/components/data-table-skeleton.tsx"
-  type="DataTableSkeletonColumn"
-  label="DataTableSkeletonColumn"
-/>
-<Props
-  source="src/components/data-table-skeleton.tsx"
-  type="DataTableSort"
-  label="DataTableSort"
-/>
+`DataTableSkeletonColumn` is the fields of `DataTableColumn` named above, and
+`DataTableSort` is the table's own: both are in [Data
+table](/components/data-table)'s API.
+
 <Props
   source="src/components/data-table-skeleton.tsx"
   type="DataTableSkeletonRowsProps"

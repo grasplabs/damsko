@@ -1,11 +1,12 @@
 // DataTableSkeleton: a data table while its rows load, in StyleX, with no table library under it.
 // A page that waits for the table's own code (a route's pending state) draws the whole of it here:
 // its head's names over a page of placeholder rows, as the table will stand while it loads. Its
-// columns are the table's own (DataTableColumn is built on DataTableSkeletonColumn), and so are its
-// `defaultSort`, `density`, `pageSize`, `selectable` and whether rows have actions: a page hands
-// both the same. The table's bar (search, filters, View, export) is the page's to place. Nothing in
-// it can be pressed or reached until the table is there (`inert`). DataTableSkeletonRows is its
-// rows alone, which DataTable draws while it is `loading`.
+// columns are the table's own (the fields of DataTableColumn it reads), and so are its
+// `defaultSort`, `density`, `pageSize`, `unit`, `selectable` and `rowActions`: a page hands both the
+// same, and the columns it shows at first. The table's bar (search, filters, View, export) is the
+// page's to place. Nothing in it can be pressed or reached until the table is there (`inert`).
+// DataTableSkeletonRows is its rows alone, which DataTable draws while it is `loading`. It takes
+// only types from DataTable, so a page that waits for the table's code does not load it.
 //
 //   <DataTableSkeleton
 //     aria-label="Members"
@@ -23,12 +24,16 @@ import * as stylex from "@stylexjs/stylex";
 import type { MouseEvent } from "react";
 
 import { useI18n } from "../lib/i18n";
-import { EllipsisIcon, Icon } from "../lib/icons";
 import { visuallyHidden } from "../lib/styles";
-import { media, size, space } from "../lib/tokens.stylex";
+import { size, space } from "../lib/tokens.stylex";
 import type { LayoutStyle } from "../lib/utils";
 import { skeletonVars } from "../lib/vars.stylex";
-import { Button } from "./button";
+import type {
+  DataTableColumn,
+  DataTableProps,
+  DataTableSort,
+  DataTableUnit,
+} from "./data-table";
 import { Skeleton } from "./skeleton";
 import {
   Table,
@@ -40,59 +45,13 @@ import {
 } from "./table";
 import type { TableDensity, TablePin } from "./table";
 
-/**
- * What a column is and how it stands, before any row is there: the fields of DataTableColumn that
- * shape the table's head and rows, so the skeleton and the table read the same ones.
- */
-export interface DataTableSkeletonColumn {
-  /** A short, unique name for the column in code ("pages"). */
-  id: string;
-  /** The column's name in its head, short and in sentence case ("Last edited"). */
-  header: string;
-  /** `end` for figures, so they line up. @default "start" */
-  align?: "start" | "end";
-  /** Its name can be pressed to sort the rows by it, and again to turn the order over. @default false */
-  sortable?: boolean;
-  /**
-   * Its shape while the rows load: `person` waits as a person's cell does, a picture's circle and
-   * two lines (a name and its email), so the row stands as tall as it will.
-   * @default "line"
-   */
-  skeleton?: "line" | "person";
-  /**
-   * It starts hidden: in the table with `columnVisibilityFeature` (the View menu shows it), in the
-   * skeleton left out. Never the first column.
-   * @default false
-   */
-  hidden?: boolean;
-  /**
-   * It goes when the table's own box is narrower than the `sm` (40rem) or `md` (48rem) breakpoint,
-   * its head and its cells. Never the column a fact lives in alone, and never the first column.
-   */
-  hideBelow?: "sm" | "md";
-}
-
-/** The order the rows stand in. */
-export interface DataTableSort {
-  /** The column's `id`. */
-  key: string;
-  /** Low to high, or high to low. */
-  order: "ascending" | "descending";
-}
-
-const COARSE = media.pointerCoarse;
+/** A column as the skeleton reads it: the fields of DataTableColumn that shape its head and rows. */
+export type DataTableSkeletonColumn = Pick<
+  DataTableColumn<unknown>,
+  "id" | "header" | "align" | "sortable" | "skeleton" | "hideBelow"
+>;
 
 const styles = stylex.create({
-  // A column's menu after its name, where DataTable draws it.
-  after: {
-    display: "inline-flex",
-    alignItems: "center",
-    verticalAlign: "middle",
-    marginInlineStart: { default: space[1], [COARSE]: space[3] },
-    position: { default: null, [COARSE]: "relative" },
-    zIndex: { default: null, [COARSE]: 1 },
-    marginInlineEnd: { default: null, [COARSE]: space[1] },
-  },
   // The table's box, as DataTable's.
   root: { display: "grid", gap: space[3], width: "100%", minWidth: 0 },
   hold: { minWidth: 0 },
@@ -231,7 +190,7 @@ const sortsNothing = (event: MouseEvent<HTMLButtonElement>) => {
 export interface DataTableSkeletonProps {
   /** The table's name, as the table's own. */
   "aria-label": string;
-  /** The table's columns, in order: their names, sides and shapes while waiting. */
+  /** The columns the table shows at first, in order: their names, sides and shapes while waiting. */
   columns: readonly DataTableSkeletonColumn[];
   /** The order the table starts in, as the table's own: its columns' heads show it. */
   defaultSort?: DataTableSort | readonly DataTableSort[];
@@ -240,17 +199,11 @@ export interface DataTableSkeletonProps {
   /** How many rows a page of the table holds: as many placeholders stand. @default 5 */
   pageSize?: number;
   /** What a row is called, as the table's own. */
-  unit?: { one: string; other: string };
+  unit?: DataTableUnit;
   /** A checkbox's column first, as the table has with `selectable`. @default false */
   selectable?: boolean;
-  /** An actions column last, as the table has with `rowActions`. @default false */
-  rowActions?: boolean;
-  /**
-   * Each head holds its column's menu after its name, as the table's do with
-   * `columnVisibilityFeature`, `columnOrderingFeature` or `columnPinningFeature`.
-   * @default false
-   */
-  columnMenus?: boolean;
+  /** The table's own `rowActions`: given, an actions column stands last, as the table's does. */
+  rowActions?: DataTableProps<never>["rowActions"];
   /** Its size and place in the page's layout, as the table's own. */
   style?: LayoutStyle;
 }
@@ -264,15 +217,10 @@ export const DataTableSkeleton = ({
   pageSize,
   unit,
   selectable = false,
-  rowActions = false,
-  columnMenus = false,
+  rowActions,
   style,
 }: DataTableSkeletonProps) => {
   const { dataTable: words } = useI18n();
-  // The columns the table shows at first: a hidden one is left out, never the first.
-  const shown = columns.filter(
-    (column, index) => index === 0 || column.hidden !== true
-  );
   let sort: readonly DataTableSort[] = [];
   if (defaultSort !== undefined) {
     sort = "key" in defaultSort ? [defaultSort] : defaultSort;
@@ -288,7 +236,7 @@ export const DataTableSkeleton = ({
       <output {...stylex.props(visuallyHidden)}>
         {words.loading((unit ?? words.unit).other)}
       </output>
-      <div inert aria-busy="true" {...stylex.props(styles.hold)}>
+      <div inert {...stylex.props(styles.hold)}>
         <Table aria-label={label} density={density}>
           <TableHeader>
             <TableRow>
@@ -297,7 +245,7 @@ export const DataTableSkeleton = ({
                   <span {...stylex.props(styles.pick)} />
                 </TableHead>
               )}
-              {shown.map((column) => {
+              {columns.map((column) => {
                 const at = sort.findIndex((by) => by.key === column.id);
                 return (
                   <TableHead
@@ -314,33 +262,20 @@ export const DataTableSkeleton = ({
                       sort.length > 1 && at !== -1 ? at + 1 : undefined
                     }
                     onSort={column.sortable === true ? sortsNothing : undefined}
-                    actions={
-                      columnMenus ? (
-                        <span {...stylex.props(styles.after)}>
-                          <Button
-                            variant="ghost"
-                            size="icon-xs"
-                            aria-label={words.columnMenu(column.header)}
-                          >
-                            <Icon icon={EllipsisIcon} />
-                          </Button>
-                        </span>
-                      ) : undefined
-                    }
                   >
                     {column.header}
                   </TableHead>
                 );
               })}
-              {rowActions && <TableHead />}
+              {rowActions !== undefined && <TableHead />}
             </TableRow>
           </TableHeader>
           <TableBody>
             <DataTableSkeletonRows
-              columns={shown}
+              columns={columns}
               count={pageSize ?? 5}
               selectable={selectable}
-              rowActions={rowActions}
+              rowActions={rowActions !== undefined}
             />
           </TableBody>
         </Table>

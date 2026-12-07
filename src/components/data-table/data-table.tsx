@@ -96,10 +96,6 @@ import { Button } from "../button";
 import { Checkbox } from "../checkbox";
 import type { CheckedState } from "../checkbox";
 import { DataTableSkeletonRows } from "../data-table-skeleton";
-import type {
-  DataTableSkeletonColumn,
-  DataTableSort,
-} from "../data-table-skeleton";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -170,11 +166,12 @@ import type {
 
 // ---- The public types ----------------------------------------------------------------------------
 
-/**
- * One column: what it is called, what it holds, and how it shows. Its name, side, sort, shape while
- * loading and when it is hidden are DataTableSkeletonColumn's, which the skeleton reads too.
- */
-export interface DataTableColumn<Row> extends DataTableSkeletonColumn {
+/** One column: what it is called, what it holds, and how it shows. */
+export interface DataTableColumn<Row> {
+  /** A short, unique name for the column in code ("pages"). */
+  id: string;
+  /** The column's name in its head, short and in sentence case ("Last edited"). */
+  header: string;
   /** The row's value in this column: what it sorts by, and what a search looks in. */
   value: (row: Row) => string | number;
   /**
@@ -185,6 +182,8 @@ export interface DataTableColumn<Row> extends DataTableSkeletonColumn {
   text?: (row: Row) => string;
   /** How the value shows, when the plain value is not enough: a badge, a link. */
   cell?: (row: Row) => ReactNode;
+  /** `end` for figures, so they line up. @default "start" */
+  align?: "start" | "end";
   /**
    * Its cell holds a small control (a Select, a Switch, a button): the control stands in a box one
    * line of the table's text tall, so the row keeps its height at every density. In a row that
@@ -198,8 +197,24 @@ export interface DataTableColumn<Row> extends DataTableSkeletonColumn {
    * @default false
    */
   wrap?: boolean;
+  /** Its name can be pressed to sort the rows by it, and again to turn the order over. @default false */
+  sortable?: boolean;
+  /**
+   * Its shape while the table is `loading`, and in DataTableSkeleton: `person` waits as a person's
+   * cell does, a picture's circle and two lines (a name and its email), so the row stands as tall
+   * as it will.
+   * @default "line"
+   */
+  skeleton?: "line" | "person";
+  /** It starts hidden, with `columnVisibilityFeature`; the View menu shows it. @default false */
+  hidden?: boolean;
   /** It starts held at the start or the end, with `columnPinningFeature`. */
   pinned?: "start" | "end";
+  /**
+   * It goes when the table's own box is narrower than the `sm` (40rem) or `md` (48rem) breakpoint,
+   * its head and its cells. Never the column a fact lives in alone, and never the first column.
+   */
+  hideBelow?: "sm" | "md";
   /** More about the column, in a tooltip behind an info mark beside its name: a sentence or two. */
   description?: string;
   /**
@@ -210,8 +225,13 @@ export interface DataTableColumn<Row> extends DataTableSkeletonColumn {
   filter?: ColumnFilter | false;
 }
 
-// The order the rows stand in: the skeleton's too, which stands with the table's order.
-export type { DataTableSort } from "../data-table-skeleton";
+/** The order the rows stand in. */
+export interface DataTableSort {
+  /** The column's `id`. */
+  key: string;
+  /** Low to high, or high to low. */
+  order: "ascending" | "descending";
+}
 
 /** A grave action's question, and what it says will happen. */
 export interface DataTableConfirm {
@@ -2721,9 +2741,14 @@ const focused = () =>
     ? document.activeElement
     : null;
 
+/** Whether an element can take focus back: still on the page, and in use. */
+const usable = (each: HTMLElement | null | undefined): each is HTMLElement =>
+  each?.isConnected === true &&
+  !each.matches(':disabled, [aria-disabled="true"]');
+
 /**
  * What takes focus after an action, in the table at `root`: what held it (`was`), else, after a
- * row's action (`from`: its row and the rows then shown), the nearest thing that can take it.
+ * row's action (`from`: its row and the rows then shown), the nearest thing in use that can take it.
  */
 const focusAfter = (
   root: HTMLElement | null,
@@ -2739,23 +2764,27 @@ const focusAfter = (
     rowOf(id)?.querySelector<HTMLElement>("[data-row-actions] button");
   const targetOf = (id: string) =>
     rowOf(id)?.querySelector<HTMLElement>("[data-row-target]");
-  // What in another row can take focus: its target, if it opens, else its menu.
-  const reachOf = (id: string) => targetOf(id) ?? actionsOf(id);
+  const checkOf = (id: string) =>
+    rowOf(id)?.querySelector<HTMLElement>("[role=checkbox]");
+  // What in another row can take focus: its target, if it opens, else its menu, else its checkbox.
+  const reachOf = (id: string) =>
+    [targetOf(id), actionsOf(id), checkOf(id)].find(usable);
   const at = from === null ? -1 : from.ids.indexOf(from.id);
   const beside = [
     ...(from?.ids.slice(at + 1) ?? none),
     ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
   ]
     .map(reachOf)
-    .find((each) => each !== null && each !== undefined);
-  return (
-    (was?.isConnected === true ? was : undefined) ??
-    (from === null ? undefined : (actionsOf(from.id) ?? targetOf(from.id))) ??
-    beside ??
-    root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
-    root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]") ??
-    root?.querySelector<HTMLElement>("table")
-  );
+    .find(usable);
+  return [
+    was,
+    from === null ? undefined : actionsOf(from.id),
+    from === null ? undefined : targetOf(from.id),
+    beside,
+    root?.querySelector<HTMLElement>("thead [role=checkbox]"),
+    root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]"),
+    root?.querySelector<HTMLElement>("table"),
+  ].find(usable);
 };
 
 /** A Table that sorts, searches, selects rows and pages through them. */
@@ -2768,9 +2797,10 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   // Focus never falls back to the page after an action. What held focus when an action was asked
   // or done takes it back once the change is drawn. A row's action gives it to its row's actions
   // (its target, when the action left it none), or, when the action took the row away, to the next
-  // row that has either (its target first), else the one before; a row with neither is passed. If
-  // that is gone too (the bar leaves when nothing is selected any more), the head's checkbox takes
-  // it, the nearest control that is always there, else the table's own box, else the table itself.
+  // row that has either (its target first) or its checkbox, else the one before; a row with none is
+  // passed. If that is gone too (the bar leaves when nothing is selected any more), the head's
+  // checkbox takes it, the nearest control that is always there, else the table's own box, else the
+  // table itself. Nothing out of use takes it.
   const back = useRef<HTMLElement | null>(null);
   const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
   const settle = useRef(false);

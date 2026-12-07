@@ -362,7 +362,8 @@ const styles = stylex.create({
     cornerShape: radius.shape,
   },
   // The ring: a part of its own laid over the box, above the head's fill and a held column, which
-  // would hide a ring drawn under them. Shown while the box before it has the keyboard's focus.
+  // would hide a ring drawn under them. Shown while the box before it, or the table in it (which a
+  // data table gives focus to when nothing else is left to take it), has the keyboard's focus.
   ring: {
     position: "absolute",
     inset: 0,
@@ -372,7 +373,10 @@ const styles = stylex.create({
     pointerEvents: "none",
     outlineWidth: size.ringWidth,
     outlineColor: colors.ring,
-    outlineStyle: { default: "none", ":is(:focus-visible + *)": "solid" },
+    outlineStyle: {
+      default: "none",
+      ":is(:focus-visible + *, :has(> table:focus-visible) + *)": "solid",
+    },
     // Off the box, on the page's own ground, as a mark's ring stands off its edge: drawn on the
     // edge, it lay over the head's and the rows' fills and read against them, not against the page.
     outlineOffset: size.ringOffsetMark,
@@ -880,7 +884,8 @@ export const Table = ({
               styles.table,
               (streaming === true || width !== undefined) && styles.fixed,
               width !== undefined && styles.sized,
-              width !== undefined && place.width(`${String(width)}px`)
+              width !== undefined && place.width(`${String(width)}px`),
+              focusCarrier
             )}
           >
             {/* The caption names the table for a screen reader here, unseen; the words a reader
