@@ -736,7 +736,7 @@ test("a complete row's press shows the keyboard's ring, and in forced colours th
   });
 });
 
-test("a pressable row's fill under the pointer and the press is main's tint, the press shows under a mouse, and the open row keeps its fill", async ({
+test("a pressable row's fill under the pointer and the press is the kit's hover and press tint, the press shows under a mouse, and the open row keeps its fill", async ({
   page,
 }) => {
   await openExample(page, "item", "grid", { theme: "dark" });
