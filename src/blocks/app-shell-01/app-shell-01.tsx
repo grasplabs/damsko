@@ -230,9 +230,12 @@ const styles = stylex.create({
   // ---- The page's bar ----
   // One row the bar's height, across the page's column from edge to edge at the top of the page,
   // which scrolls under it: on the card's own ground, a hairline at its foot. On a phone the line is
-  // the frame's own neutral rule, the card's edge, not the page's tinted one.
+  // the frame's own neutral rule, the card's edge, not the page's tinted one. Where the card draws
+  // a line inside its edge (from lg), the bar stops inside it: run to the card's edge, the two lines
+  // would cross, and the pixel where they meet reads darker.
   bar: {
     position: "sticky",
+    marginInline: { default: null, [media.lg]: size.hairline },
     insetBlockStart: 0,
     zIndex: 20,
     display: "flex",

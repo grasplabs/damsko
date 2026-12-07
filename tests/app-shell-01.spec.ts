@@ -55,6 +55,28 @@ test("the bar draws its path as a slash between steps, the page in medium weight
   expect(rule).toBe("1px");
 });
 
+test("the bar's rule stops inside the card's edge line beside the sidebar, and runs edge to edge on a phone", async ({
+  page,
+}) => {
+  const ends = async () =>
+    await page.getByRole("main").evaluate((card) => {
+      const bar = card.querySelector("header");
+      const outer = card.getBoundingClientRect();
+      const inner = bar?.getBoundingClientRect();
+      return {
+        start: (inner?.left ?? 0) - outer.left,
+        end: outer.right - (inner?.right ?? 0),
+        rule: bar === null ? "" : getComputedStyle(bar).borderBottomWidth,
+      };
+    });
+  await openExample(page, "app-shell-01", "basic");
+  // The card's line is a hairline inside its edge: the bar's rule ends where that line begins.
+  expect(await ends()).toEqual({ start: 1, end: 1, rule: "1px" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openExample(page, "app-shell-01", "basic");
+  expect(await ends()).toEqual({ start: 0, end: 0, rule: "1px" });
+});
+
 test("the sidebar is a named landmark with the fold in its head, beside the main page, which holds the bar", async ({
   page,
 }) => {
