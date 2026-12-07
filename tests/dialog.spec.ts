@@ -335,6 +335,53 @@ test("a layer opened inside it: each Escape gives focus back one level", async (
   ).toBeFocused();
 });
 
+test("opened from a menu's item, which leaves with the menu, it gives focus back to the menu's button", async ({
+  page,
+}) => {
+  await openExample(page, "dialog", "from-menu");
+  const report = page.getByRole("button", { name: "Report" });
+  const dialog = page.getByRole("dialog", { name: "Rename the report" });
+  for (const how of ["Escape", "Cancel", "Rename"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
+    await report.focus();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press("Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.getByRole("menuitem", { name: "Rename…" }).press("Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect.poll(async () => await holdsFocus(dialog)).toBe(true);
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await (how === "Escape"
+      ? page.keyboard.press("Escape")
+      : dialog.getByRole("button", { name: how }).press("Enter"));
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog).toBeHidden();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(report).toBeFocused();
+  }
+  // By pointer as well: the menu's button takes focus back though a press did not give it.
+  await report.click();
+  await page.getByRole("menuitem", { name: "Rename…" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(report).toBeFocused();
+});
+
+test("its trigger leaving the page while it is open, it gives focus back to the trigger drawn in its place", async ({
+  page,
+}) => {
+  await openExample(page, "dialog", "trigger-leaves");
+  const edit = page.getByRole("button", { name: "Edit Supplier list" });
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Edit Supplier list" });
+  await expect.poll(async () => await holdsFocus(dialog)).toBe(true);
+  await expect(edit).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(edit).toBeFocused();
+});
+
 // The agent fixture: the page's one bridge (window.damskoAgent, site/behaviour/agent.ts).
 const act = async (page: Page, ref: string, args?: string[]) =>
   await page.evaluate(

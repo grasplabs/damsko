@@ -255,6 +255,30 @@ test("when its yes removes the button that opened it, focus goes to a neighbour,
     .toBe("Delete Supplier list");
 });
 
+test("asked from a menu's item, which leaves with the menu, focus goes back to the menu's button", async ({
+  page,
+}) => {
+  await openExample(page, "alert-dialog", "from-menu");
+  const report = page.getByRole("button", { name: "Report" });
+  const dialog = page.getByRole("alertdialog", { name: "Delete the report?" });
+  for (const how of ["Escape", "Keep it"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
+    await report.focus();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press("Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.getByRole("menuitem", { name: "Delete…" }).press("Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog.getByRole("button", { name: "Keep it" })).toBeFocused();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press(how === "Escape" ? "Escape" : "Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog).toBeHidden();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(report).toBeFocused();
+  }
+});
+
 // The agent fixture: the page's one bridge (window.damskoAgent, site/behaviour/agent.ts).
 const act = async (
   page: Page,
