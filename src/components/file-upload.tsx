@@ -58,6 +58,7 @@ import { iconVars, motionVars } from "../lib/vars.stylex";
 import { Button } from "./button";
 import { useFieldControl } from "./field";
 import { useHandover } from "./file-upload-handover";
+import { zoneMarker } from "./file-upload.stylex";
 import { Progress } from "./progress";
 import { Spinner } from "./spinner";
 
@@ -164,6 +165,33 @@ const typesOf = (accept: FileUploadProps["accept"]): readonly string[] =>
     .filter((type) => type !== "");
 
 const FORCED = media.forcedColors;
+const HOVER = media.hover;
+
+// The dropzone's tint: over its solid ground and under its words, fading in under a pointer and
+// deeper while files are over it.
+const zoneTint = stylex.create({
+  tint: {
+    position: "absolute",
+    inset: 0,
+    zIndex: -1,
+    borderRadius: "inherit",
+    cornerShape: "inherit",
+    pointerEvents: "none",
+    backgroundColor: {
+      default: colors.accent,
+      [stylex.when.ancestor(":is([data-dragging])", zoneMarker)]:
+        colors.accentActive,
+    },
+    opacity: {
+      default: 0,
+      [stylex.when.ancestor(":hover", zoneMarker)]: { default: 0, [HOVER]: 1 },
+      [stylex.when.ancestor(":is([data-dragging])", zoneMarker)]: 1,
+    },
+    transitionProperty: "opacity, background-color",
+    transitionDuration: motionVars.hover,
+    transitionTimingFunction: duration.ease,
+  },
+});
 
 const styles = stylex.create({
   root: {
@@ -197,17 +225,10 @@ const styles = stylex.create({
     cornerShape: radius.shape,
     // The whole zone opens the picker: under a pointer it answers as anything pressable does.
     cursor: { default: "pointer", ":is([data-disabled])": "not-allowed" },
-    // Always solid: the hover and drag tints are see-through, so they lie over the muted ground
-    // instead of taking its place, and nothing drawn behind the page ever shows through the zone.
+    // Always solid: the hover and drag tints are see-through, so they lie over the muted ground as
+    // a layer of their own (the zone's tint), and nothing behind the page ever shows through it.
     backgroundColor: colors.muted,
-    backgroundImage: {
-      default: "none",
-      [media.hover]: {
-        default: "none",
-        ":hover:not([data-disabled])": `linear-gradient(${colors.accent}, ${colors.accent})`,
-      },
-      ":is([data-dragging])": `linear-gradient(${colors.accentActive}, ${colors.accentActive})`,
-    },
+    isolation: "isolate",
     boxShadow: {
       default: size.borderStrong,
       [media.hover]: {
@@ -228,7 +249,7 @@ const styles = stylex.create({
     color: colors.mutedForeground,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
-    transitionProperty: "background-color, background-image, box-shadow",
+    transitionProperty: "box-shadow",
     transitionDuration: motionVars.hover,
     transitionTimingFunction: duration.ease,
   },
@@ -473,6 +494,16 @@ const Native = ({
     {...stylex.props(styles.native)}
   />
 );
+
+/** The dropzone's tint, over its ground and under its words; none while it is out of use. */
+const ZoneTint = ({ disabled = false }: { disabled?: boolean }) =>
+  disabled ? null : (
+    <span
+      aria-hidden="true"
+      data-slot="file-upload-tint"
+      {...stylex.props(zoneTint.tint)}
+    />
+  );
 
 /** What opens the picker, a button beside the list or underlined words in the dropzone's line: unseen to the keys and a screen reader until the script runs. */
 const Trigger = ({
@@ -850,7 +881,7 @@ export const FileUpload = ({
           </span>
         ) : (
           <FileInputDropzone
-            className={className(styles.zone)}
+            className={className(zoneMarker, styles.zone)}
             // A press anywhere on the zone opens the picker, as its words do; a press on
             // something of its own (Choose files, a link) does only that.
             onClick={(event: MouseEvent<HTMLElement>) => {
@@ -865,6 +896,7 @@ export const FileUpload = ({
             }}
           >
             {fallback}
+            <ZoneTint disabled={disabled} />
             <span aria-hidden="true" {...stylex.props(styles.zoneIcon)}>
               <Icon icon={UploadIcon} />
             </span>

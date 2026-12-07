@@ -288,7 +288,9 @@ declare global {
   }
 }
 
-test("a press anywhere on the dropzone opens the picker, and a press on Choose files opens it once", async ({
+// One picker a test: Firefox may not open a second one in the same page (main's "one file at a
+// time" shows it too), and each press is its own behaviour.
+test("a press anywhere on the dropzone opens the picker, once", async ({
   page,
 }) => {
   await openExample(page, "file-upload", "basic");
@@ -304,13 +306,19 @@ test("a press anywhere on the dropzone opens the picker, and a press on Choose f
   });
   expect(chooser.isMultiple()).toBe(true);
   expect(await opens()).toBe(1);
-  // The picker is answered before the next one opens, as a person closes it.
   await chooser.setFiles([]);
-  const again = await pickerFrom(page, async () => {
+});
+
+test("a press on Choose files opens the picker once, not again through the dropzone round it", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "basic");
+  const opens = await countPickerOpens(page);
+  const chooser = await pickerFrom(page, async () => {
     await page.getByRole("button", { name: "Choose files" }).click();
   });
-  expect(await opens()).toBe(2);
-  await again.setFiles([]);
+  expect(await opens()).toBe(1);
+  await chooser.setFiles([]);
 });
 
 test("Choose files in the dropzone is underlined words in its line, not a button's box", async ({
@@ -340,40 +348,49 @@ test("Choose files in the dropzone is underlined words in its line, not a button
   });
 });
 
-test("under the pointer the dropzone deepens its tint and edge, its ground solid under them", async ({
+test("under the pointer the dropzone's tint fades in and its edge deepens, its ground solid under them", async ({
   page,
 }) => {
   await openExample(page, "file-upload", "basic");
   const zone = page.locator("[data-slot=file-input-dropzone]");
-  const look = async () =>
+  const tint = zone.locator("[data-slot=file-upload-tint]");
+  const solid = async () =>
     await zone.evaluate((element) => {
-      const style = getComputedStyle(element);
       // Drawn on a canvas, the colour's alpha is read the same way in every engine.
       const canvas = document.createElement("canvas").getContext("2d");
       if (canvas === null) {
-        return null;
+        return false;
       }
-      canvas.fillStyle = style.backgroundColor;
+      canvas.fillStyle = getComputedStyle(element).backgroundColor;
       canvas.fillRect(0, 0, 1, 1);
-      return {
-        solid: canvas.getImageData(0, 0, 1, 1).data.at(3) === 255,
-        tinted: style.backgroundImage.includes("gradient"),
-        edge: style.boxShadow,
-      };
+      return canvas.getImageData(0, 0, 1, 1).data.at(3) === 255;
     });
-  const rest = await look();
-  expect(rest).toMatchObject({ solid: true, tinted: false });
+  // It fades: its opacity moves over the hover's time, never at once (with reduced motion, at
+  // once).
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const fades = await tint.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      style.transitionProperty.includes("opacity") &&
+      style.transitionDuration !== "0s"
+    );
+  });
+  expect(fades).toBe(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const edge = await zone.evaluate(
+    (element) => getComputedStyle(element).boxShadow
+  );
+  await expect(tint).toHaveCSS("opacity", "0");
+  expect(await solid()).toBe(true);
   await zone.hover({ position: { x: 16, y: 16 } });
+  await expect(tint).toHaveCSS("opacity", "1");
+  expect(await solid()).toBe(true);
   await expect
-    .poll(async () => {
-      const now = await look();
-      return {
-        solid: now?.solid,
-        tinted: now?.tinted,
-        deeperEdge: now?.edge !== rest?.edge,
-      };
-    })
-    .toStrictEqual({ solid: true, tinted: true, deeperEdge: true });
+    .poll(
+      async () =>
+        await zone.evaluate((element) => getComputedStyle(element).boxShadow)
+    )
+    .not.toBe(edge);
 });
 
 test("made taller, the dropzone keeps its icon and line together in its middle", async ({

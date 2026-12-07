@@ -64,7 +64,7 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
       group: "Dropzone",
       key: "Fill",
       value:
-        "A solid ground; a tint laid over it under the pointer and while files are over it",
+        "A solid ground; a tint laid over it, as a layer of its own, under the pointer and deeper while files are over it",
       tokens: ["muted", "accent", "accent-active"],
     },
     {
@@ -82,6 +82,18 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
         "The line's own words, underlined {link-underline-width}, {link-underline-offset} below",
       note: "under the pointer the line in the words' colour",
       tokens: ["link-underline"],
+    },
+  ]}
+/>
+<Rows
+  title="Motion"
+  rows={[
+    {
+      key: "Hover",
+      value:
+        "The dropzone's tint fades in and out and its edge deepens, {duration-hover}",
+      note: "pointer only",
+      tokens: ["ease"],
     },
   ]}
 />
