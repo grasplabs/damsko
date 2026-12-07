@@ -1293,11 +1293,8 @@ interface View<Row extends RowData> {
   unit: DataTableUnit;
 }
 
-/** What every part draws from: the view, and what a part does. */
-interface Ctx<Row extends RowData> extends View<Row> {
-  /** Does a row's action, keeping focus in the table if the action takes the row away. */
-  onRowAction: (id: string, action: DataTableRowAction) => void;
-}
+/** What every part draws from: the view. */
+type Ctx<Row extends RowData> = View<Row>;
 
 // ---- The view in a link --------------------------------------------------------------------------
 
@@ -2417,6 +2414,142 @@ const DataCell = <Row extends RowData>({
   );
 };
 
+/** Where a row's menu stood as it opened: its button, its row, and the rows round it. */
+interface Seat {
+  trigger: HTMLElement;
+  row: HTMLTableRowElement;
+  rows: HTMLTableSectionElement;
+  index: number;
+  root: Element | null;
+}
+
+/** It can take focus now: on the page, not out of use, not inert and drawn. */
+const takes = (element: Element | null | undefined): element is HTMLElement =>
+  element instanceof HTMLElement &&
+  element.isConnected &&
+  !element.matches(":disabled, [aria-disabled=true]") &&
+  element.closest("[inert]") === null &&
+  element.checkVisibility();
+
+/** The first of a row's controls that takes focus, in the order given. */
+const controlOf = (row: Element | undefined, order: readonly string[]) =>
+  order.map((selector) => row?.querySelector(selector)).find(takes);
+
+const TARGET = "[data-row-target]";
+const MENU = "[data-row-actions] button";
+const CHECK = "[role=checkbox]";
+
+/**
+ * Where focus goes once a row's action has taken its menu away (UI SDK's `finalFocus`, which the
+ * menu asks as it closes and, when focus was lost, once more a moment later): nothing while its
+ * button is still there, so it goes back to it. Else its own row's target or checkbox; else the
+ * row now in its place, then those after it and before it (each its target, its menu or its
+ * checkbox); else the head's checkbox while it is in use, the table's box while it scrolls, and
+ * the first control in the table's root (its search, View). Never the table itself.
+ */
+const afterRow = (seat: Seat | null): HTMLElement | undefined => {
+  if (seat === null || seat.trigger.isConnected) {
+    return undefined;
+  }
+  const { row, rows, index, root } = seat;
+  if (row.isConnected) {
+    const own = controlOf(row, [TARGET, CHECK]);
+    if (own !== undefined) {
+      return own;
+    }
+  }
+  const now = [...rows.rows];
+  const order = [...now.slice(index), ...now.slice(0, index).toReversed()];
+  for (const each of order) {
+    const control = controlOf(each, [TARGET, MENU, CHECK]);
+    if (control !== undefined) {
+      return control;
+    }
+  }
+  const head = root?.querySelector(`thead ${CHECK}`);
+  if (takes(head)) {
+    return head;
+  }
+  // The box, measured now as Table measures it (a pixel's rounding is not a scroll): its
+  // `tabindex` lags a removal until its observer runs.
+  const box = root?.querySelector("[data-slot=table-container]");
+  if (
+    takes(box) &&
+    (box.scrollWidth > box.clientWidth + 1 ||
+      box.scrollHeight > box.clientHeight + 1)
+  ) {
+    return box;
+  }
+  return [
+    ...(root?.querySelectorAll<HTMLElement>(
+      "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
+    ) ?? none),
+  ].find((each) => takes(each) && each.tagName !== "TABLE");
+};
+
+/** A row's actions menu. */
+const RowMenu = ({
+  actions,
+  name,
+}: {
+  actions: readonly DataTableRowAction[];
+  name: string;
+}) => {
+  const place = useRef<HTMLSpanElement>(null);
+  const seat = useRef<Seat | null>(null);
+  if (actions.length === 0) {
+    return null;
+  }
+  return (
+    <span ref={place} data-row-actions="" {...stylex.props(styles.inLine)}>
+      <DropdownMenu
+        onOpenChange={(open) => {
+          const trigger = place.current?.querySelector("button");
+          const row = place.current?.closest("tr");
+          const rows = row?.parentElement;
+          if (
+            open &&
+            trigger &&
+            row &&
+            rows instanceof HTMLTableSectionElement
+          ) {
+            seat.current = {
+              trigger,
+              row,
+              rows,
+              index: row.sectionRowIndex,
+              root: row.closest("[data-slot=data-table]"),
+            };
+          }
+        }}
+      >
+        <span {...stylex.props(styles.inRow)}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon-xs" aria-label={name}>
+              <Icon icon={EllipsisIcon} />
+            </Button>
+          </DropdownMenuTrigger>
+        </span>
+        <DropdownMenuContent
+          align="end"
+          finalFocus={() => afterRow(seat.current)}
+        >
+          {actions.map((action) => (
+            <DropdownMenuItem
+              key={action.label}
+              onSelect={() => {
+                action.onSelect();
+              }}
+            >
+              {action.label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+};
+
 /** A row of data, and its detail under it while it is open. */
 const DataRow = <Row extends RowData>({
   ctx,
@@ -2478,34 +2611,12 @@ const DataRow = <Row extends RowData>({
           />
         ))}
         {props.rowActions !== undefined && (
+          // A row with nothing to do keeps its cell, empty: no button that opens nothing.
           <TableCell align="end">
-            <span data-row-actions={row.id} {...stylex.props(styles.inLine)}>
-              <DropdownMenu>
-                <span {...stylex.props(styles.inRow)}>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={words.actionsFor(name)}
-                    >
-                      <Icon icon={EllipsisIcon} />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </span>
-                <DropdownMenuContent align="end">
-                  {props.rowActions(row.original).map((action) => (
-                    <DropdownMenuItem
-                      key={action.label}
-                      onSelect={() => {
-                        ctx.onRowAction(row.id, action);
-                      }}
-                    >
-                      {action.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
+            <RowMenu
+              actions={props.rowActions(row.original)}
+              name={words.actionsFor(name)}
+            />
           </TableCell>
         )}
       </TableRow>
@@ -2789,13 +2900,6 @@ const Confirm = <Row extends RowData>({
 /** Says so, once, when the table toasts and the page has no Toaster to draw it. */
 let warned = false;
 
-/** What holds focus now, when it is an element that can take it back. */
-const focused = () =>
-  document.activeElement instanceof HTMLElement &&
-  document.activeElement !== document.body
-    ? document.activeElement
-    : null;
-
 /** A Table that sorts, searches, selects rows and pages through them. */
 export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const { "aria-label": label, pageSize } = props;
@@ -2803,56 +2907,8 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   // What a row is called: the table's own, else the I18nProvider's word for a row.
   const unit = props.unit ?? words.unit;
   const { model, holder } = useDataTable(props);
-  // Focus never falls back to the page after an action. What held focus when an action was asked
-  // or done takes it back once the change is drawn. A row's action gives it to its row's actions,
-  // or, when the action took the row away, to the next row's (its target, if it opens), else the
-  // one before. If that is gone too (the bar leaves when nothing is selected any more), the head's
-  // checkbox takes it, the nearest control that is always there, else the table's own box.
-  const back = useRef<HTMLElement | null>(null);
-  const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
-  const settle = useRef(false);
-  useEffect(() => {
-    if (!settle.current) {
-      return;
-    }
-    settle.current = false;
-    const was = back.current;
-    const from = rowBack.current;
-    back.current = null;
-    rowBack.current = null;
-    const root = holder.current;
-    const actionsOf = (id: string) =>
-      root?.querySelector<HTMLElement>(
-        `[data-row-actions="${CSS.escape(id)}"] button`
-      );
-    const at = from === null ? -1 : from.ids.indexOf(from.id);
-    const beside = [
-      ...(from?.ids.slice(at + 1) ?? none),
-      ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
-    ]
-      .map(actionsOf)
-      .find((each) => each !== null && each !== undefined);
-    const next =
-      (was?.isConnected === true ? was : undefined) ??
-      (from === null ? undefined : actionsOf(from.id)) ??
-      beside?.closest("tr")?.querySelector<HTMLElement>("[data-row-target]") ??
-      beside ??
-      root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
-      root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]");
-    next?.focus({ preventScroll: true });
-  });
   const view: View<Row> = { model, props, words, unit };
-  const ctx: Ctx<Row> = {
-    ...view,
-    onRowAction: (id, action) => {
-      rowBack.current = {
-        id,
-        ids: model.table.getRowModel().rows.map((row) => row.id),
-      };
-      settle.current = true;
-      action.onSelect();
-    },
-  };
+  const ctx: Ctx<Row> = view;
   const [asking, setAsking] = useState<DataTableAction | null>(null);
   const { kept, arrived } = useLoading(holder, props.loading === true);
   useView(view);
@@ -2870,10 +2926,6 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
 
   // Does an action to the selected rows; an undoable one says so with Undo in a Toast.
   const handleAct = (action: DataTableAction) => {
-    // Asked first (a grave action): what asked keeps its claim. Done at once: what was pressed.
-    const asked = back.current;
-    back.current = asked ?? focused();
-    settle.current = true;
     const ids = [...model.own.selected];
     const undo = action.run(ids);
     model.table.resetRowSelection(true);
@@ -2946,10 +2998,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
               ctx={ctx}
               fields={fields}
               onAct={handleAct}
-              onAsk={(action) => {
-                back.current = focused();
-                setAsking(action);
-              }}
+              onAsk={setAsking}
               onExport={handleExport}
             />
           )}
@@ -3005,8 +3054,6 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
               if (yes && asking !== null) {
                 handleAct(asking);
               }
-              // Cancelled: focus goes back to the button that asked.
-              settle.current = true;
               setAsking(null);
             }}
           />
