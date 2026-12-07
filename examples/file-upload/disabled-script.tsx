@@ -1,7 +1,8 @@
 // FileUploads a spec measures (tests/file-upload.spec.ts): out of use through its Field
 // (`<Field disabled>`) and through a disabled fieldset round it, each a dropzone that answers no
 // pointer and words that look and act out of use; one in a fieldset a spec disables later, and one
-// in the first legend of a disabled fieldset, which a disabled fieldset leaves in use.
+// in the first legend of a disabled fieldset, which a disabled fieldset leaves in use. Then one out
+// of use by its own `disabled`, and one whose `disabled={false}` its Field out of use overrules.
 "use client";
 
 import { Field, FieldLabel } from "@grasp-os/ui/components/field";
@@ -41,6 +42,13 @@ export default function FileUploadDisabledScript() {
           </Field>
         </legend>
       </fieldset>
+      <section aria-label="By its own disabled">
+        <FileUpload multiple disabled />
+      </section>
+      <Field name="field-over-own" disabled>
+        <FieldLabel>By its field over its own</FieldLabel>
+        <FileUpload multiple disabled={false} />
+      </Field>
     </div>
   );
 }

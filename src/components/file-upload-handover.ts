@@ -1,11 +1,106 @@
 // The handover both uploads make as the page wakes: until its script runs, the browser's own file
-// input does the work; then the live control is drawn in its place. A person who had already
-// reached that input by keyboard keeps their place: focus goes on to the live control, not to the
-// page.
+// input does the work, wired to its Field as the live control is; then the live control is drawn
+// in its place. A person who had already reached that input by keyboard keeps their place: focus
+// goes on to the live control, not to the page.
 "use client";
 
+import * as stylex from "@stylexjs/stylex";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+
+import type { FieldControlProps } from "./field";
+
+const styles = stylex.create({
+  // Unseen over the dropzone, the button or the well, it takes a click or a drop.
+  native: {
+    position: "absolute",
+    zIndex: 1,
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    opacity: 0,
+    cursor: { default: "pointer", ":disabled": "not-allowed" },
+  },
+});
+
+/** Ids joined for aria-describedby or aria-labelledby, or nothing. */
+export const joined = (ids: (string | undefined)[]) =>
+  ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * Out of use by its own word or its Field's: either puts it out of use, as UI SDK's File Input
+ * reads them once the script runs.
+ */
+export const outOfUse = (
+  own: boolean | undefined,
+  field: { disabled?: boolean } | null | undefined
+) => own === true || field?.disabled === true;
+
+/**
+ * An upload's control wired to the Field round it: its id (its own, else the Field's, which the
+ * label's `for` names), its name (the label's words, then its own), what describes it (its own
+ * words, then the Field's description and error) and whether it is wrong.
+ */
+export const fieldWiringOf = ({
+  field,
+  id,
+  describedBy,
+}: {
+  field: FieldControlProps | null;
+  id?: string;
+  describedBy?: string;
+}) => {
+  const own = id ?? field?.id;
+  return {
+    id: own,
+    "aria-labelledby":
+      field?.["aria-labelledby"] === undefined
+        ? undefined
+        : joined([field["aria-labelledby"], own]),
+    "aria-describedby": joined([describedBy, field?.["aria-describedby"]]),
+    "aria-invalid": field?.["aria-invalid"],
+  };
+};
+
+/**
+ * The props of the browser's own file input, until the script runs: the control then, unseen over
+ * what it stands in for, wired to its Field as the live control is after. Each upload draws it as
+ * `<input ref={native} {...nativeInputOf(…)} />`.
+ */
+export const nativeInputOf = ({
+  slot,
+  wiring,
+  "aria-label": label,
+  name,
+  accept,
+  multiple,
+  required,
+  disabled,
+}: {
+  /** Its `data-slot`, its upload's. */
+  slot: string;
+  /** Its Field's wiring (fieldWiringOf). */
+  wiring: ReturnType<typeof fieldWiringOf>;
+  /** Its own name, after its label's. */
+  "aria-label": string;
+  /** What it is sent under: the only input that carries it until the script runs. */
+  name: string | undefined;
+  accept: string | readonly string[] | undefined;
+  multiple?: boolean;
+  required?: boolean;
+  disabled: boolean;
+}) => ({
+  ...wiring,
+  "data-slot": slot,
+  type: "file",
+  name,
+  accept: typeof accept === "string" ? accept : accept?.join(","),
+  multiple,
+  required,
+  disabled,
+  "aria-label": label,
+  ...stylex.props(styles.native),
+});
 
 /**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
