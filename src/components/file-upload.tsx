@@ -198,14 +198,17 @@ const openFromZone = (
 };
 
 const styles = stylex.create({
-  // A minHeight a page gives the upload (`style`) is its dropzone's: it is handed down to the zone
-  // (`inherit`), so the list and the refusals under it stand at their own height and the zone keeps
-  // its own as files come. No room left over is shared out among the rows.
+  // The room a page gives the upload (a height, a share of a flex line, a minHeight) is its
+  // dropzone's: the dropzone's row is the one flexible track, here and in File Input's root, and the
+  // list and the refusals stand in rows of their own height after it, so no row is ever stretched.
+  // A minHeight is also handed down to the zone (`inherit`): a length holds the zone itself, so it
+  // keeps its height as files come and the upload grows; a percentage is read against the zone's own
+  // row, which the files' rows take their room from.
   root: {
     [iconVars.size]: size.iconSm,
     [iconVars.stroke]: size.iconStroke,
     display: "grid",
-    alignContent: "start",
+    gridTemplateRows: "1fr",
     rowGap: space[3],
     minWidth: 0,
     fontFamily: font.sans,
@@ -213,7 +216,7 @@ const styles = stylex.create({
   // UI SDK's own root holds the dropzone and the list: the same room between them.
   inner: {
     display: "grid",
-    alignContent: "start",
+    gridTemplateRows: "1fr",
     rowGap: space[2],
     minWidth: 0,
     minHeight: "inherit",
@@ -239,8 +242,7 @@ const styles = stylex.create({
     // edge a step deeper. Its fill stays main's: a deeper fill of the kit's tokens would lower its
     // words' contrast under 4.5:1 (subtle words in pine). Files over it deepen its fill and edge as
     // before, and one it will not take turns the edge red. The hover is left out while files are
-    // over it, and the drag states are written under the hover's media query too, as Button's press
-    // is, so a hover never outranks them. Out of use (its own `disabled`, its Field's, or a disabled
+    // over it, so it never covers them. Out of use (its own `disabled`, its Field's, or a disabled
     // fieldset round it, both File Input's `data-disabled`) it answers nothing. In forced colours,
     // where fills and shadows go, its edge is an outline: the system's text colour, and its highlight,
     // stronger, while files are over it.
@@ -255,14 +257,8 @@ const styles = stylex.create({
         default: null,
         [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
       },
-      ":is([data-dragging]):not([data-drag-reject])": {
-        default: `0 0 0 1px ${colors.inputBorderHover}`,
-        [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
-      },
-      ":is([data-drag-reject])": {
-        default: shadow.smDestructive,
-        [HOVER]: shadow.smDestructive,
-      },
+      ":is([data-dragging]):not([data-drag-reject])": `0 0 0 1px ${colors.inputBorderHover}`,
+      ":is([data-drag-reject])": shadow.smDestructive,
     },
     outline: {
       default: "none",
@@ -284,6 +280,8 @@ const styles = stylex.create({
     position: "relative",
     display: "inline-flex",
     justifySelf: "start",
+    // The flexible row's room is the dropzone's: the button stays its own height in it.
+    alignSelf: "start",
   },
   // Without script: the browser's own file input, unseen over the whole dropzone (or the button),
   // takes a click or a drop.

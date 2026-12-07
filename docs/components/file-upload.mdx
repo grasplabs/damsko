@@ -19,7 +19,7 @@ The dropzone is the place to act: a press anywhere on it opens the picker, and u
 
 ## A taller dropzone
 
-Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle. The height is the dropzone's: as files come, their list stands under it at its own height, and the dropzone keeps its own.
+Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle. The height is the dropzone's: as files come, their list stands under it at its own height, and the dropzone keeps its own. A height, or a share of a flex line or of its container, is the dropzone's too: it fills the room, and gives each file's row its room as files come. In Safari a `minHeight` that is a percentage holds until files come, then the upload grows by their rows, as Safari reads it against the whole upload rather than the dropzone's own row.
 
 <Stage path="file-upload/tall" label="A taller dropzone" />
 
@@ -122,7 +122,7 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
     {
       key: "Forced colours",
       value:
-        "The dropzone's edge an outline in the system's text colour, 2px in its highlight while files are over it; Choose files in the link colour, out of use in the system's grey",
+        "The dropzone's edge an outline in the system's text colour, 2px in its highlight while files are over it; Choose files underlined in the link colour, out of use in the system's grey, words and underline",
     },
     {
       key: "Without script",

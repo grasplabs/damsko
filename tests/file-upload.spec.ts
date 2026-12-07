@@ -551,6 +551,45 @@ for (const [way, at] of [
   });
 }
 
+test("a fieldset disabled after the page is up puts the upload out of use: no picker, no drag, no drop", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "disabled-script");
+  const upload = page.locator("[data-slot=file-upload]").nth(2);
+  const zone = upload.locator("[data-slot=file-input-dropzone]");
+  await expect(zone).not.toHaveAttribute("data-disabled");
+  await upload.evaluate((element) => {
+    const fieldset = element.closest("fieldset");
+    if (fieldset !== null) {
+      fieldset.disabled = true;
+    }
+  });
+  await expect(zone).toHaveAttribute("data-disabled");
+  const opens = await countPickerOpens(page);
+  await zone.click({ position: { x: 16, y: 16 }, force: true });
+  expect(await opens()).toBe(0);
+  await dragOver(page, "application/pdf", 2);
+  await expect(zone).not.toHaveAttribute("data-dragging");
+  await dropOn(page, 2);
+  await expect(upload.getByText("dropped.pdf")).toHaveCount(0);
+});
+
+test("in the first legend of a disabled fieldset the upload stays in use: it takes a drop and opens the picker", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "disabled-script");
+  const upload = page.locator("[data-slot=file-upload]").nth(3);
+  const zone = upload.locator("[data-slot=file-input-dropzone]");
+  await expect(zone).not.toHaveAttribute("data-disabled");
+  await expect(zone).toHaveCSS("cursor", "pointer");
+  await dropOn(page, 3);
+  await expect(upload.getByText("dropped.pdf")).toHaveCount(1);
+  const chooser = await pickerFrom(page, async () => {
+    await zone.click({ position: { x: 16, y: 16 } });
+  });
+  expect(chooser.isMultiple()).toBe(true);
+});
+
 test("in forced colours Choose files out of use is drawn in the system's grey, its underline too", async ({
   page,
 }) => {
@@ -572,29 +611,90 @@ test("in forced colours Choose files out of use is drawn in the system's grey, i
   await expect(words).toHaveCSS("text-decoration-color", grey);
 });
 
-/** How tall `target` is drawn, in pixels. */
-const heightOf = async (target: Locator) =>
-  await target.evaluate((element) => element.getBoundingClientRect().height);
+/** How the upload stands: its own height, its dropzone's, and its file rows' and refusals' heights. */
+const sizesOf = async (upload: Locator) =>
+  await upload.evaluate((root) => {
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
+    const height = (element: Element | null) =>
+      element === null ? 0 : element.getBoundingClientRect().height;
+    return {
+      upload: height(root),
+      zone: height(root.querySelector("[data-slot=file-input-dropzone]")),
+      rows: [...root.querySelectorAll("[data-slot=file-input-item]")].map(
+        height
+      ),
+      errors: height(root.querySelector("[data-slot=file-upload-errors]")),
+    };
+  });
 
-test("made taller, the dropzone keeps its height once a file is chosen, and the file's row its own", async ({
+/**
+ * The heights its file rows and refusals have on their own: the same upload with no size from the
+ * page. Taken last, as it takes the page's size away.
+ */
+const ownSizesOf = async (upload: Locator) => {
+  await upload.evaluate((root: HTMLElement) => {
+    root.style.setProperty("height", "auto");
+    root.style.setProperty("min-height", "0px");
+    root.style.setProperty("flex", "none");
+  });
+  return await sizesOf(upload);
+};
+
+test("made taller, the dropzone keeps its height once a file is chosen and once one is refused; the row and the refusal keep theirs", async ({
   page,
 }) => {
   await openExample(page, "file-upload", "tall");
-  const zone = page.locator("[data-slot=file-input-dropzone]");
-  const before = await heightOf(zone);
-  expect(before).toBeGreaterThanOrEqual(191.5);
+  const upload = page.locator("[data-slot=file-upload]");
+  const before = await sizesOf(upload);
+  expect(before.zone).toBeGreaterThanOrEqual(191.5);
   await choose(page, "Choose files", [
     file("notes.pdf", "application/pdf", 1200),
   ]);
-  const row = page.locator("[data-slot=file-input-item]");
-  await expect(row).toHaveCount(1);
-  expect(Math.abs((await heightOf(zone)) - before)).toBeLessThanOrEqual(0.5);
-  // The row at its own height: as tall as it stands once the upload has no height set.
-  const tall = await heightOf(row);
-  await page
-    .locator("[data-slot=file-upload]")
-    .evaluate((upload: HTMLElement) => {
-      upload.style.minHeight = "0px";
-    });
-  expect(Math.abs((await heightOf(row)) - tall)).toBeLessThanOrEqual(0.5);
+  await expect(upload.locator("[data-slot=file-input-item]")).toHaveCount(1);
+  await choose(page, "Choose files", [file("photo.png", "image/png", 1200)]);
+  await expect(upload.locator("[data-slot=file-upload-errors]")).toBeVisible();
+  const after = await sizesOf(upload);
+  expect(Math.abs(after.zone - before.zone)).toBeLessThanOrEqual(0.5);
+  const own = await ownSizesOf(upload);
+  expect(after.rows).toStrictEqual(own.rows);
+  expect(after.errors).toBe(own.errors);
 });
+
+for (const way of [
+  "A set height",
+  "A share of a flex column",
+  "A share of its container",
+]) {
+  test(`given ${way.toLowerCase()}, the dropzone fills it`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "sizes-script");
+    const upload = page
+      .getByRole("region", { name: way })
+      .locator("[data-slot=file-upload]");
+    const empty = await sizesOf(upload);
+    // The page's size, all of it the dropzone's.
+    expect(empty.upload).toBeGreaterThan(200);
+    expect(Math.abs(empty.zone - empty.upload)).toBeLessThanOrEqual(0.5);
+  });
+
+  test(`given ${way.toLowerCase()}, with a file the dropzone fills what the file's row leaves`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "sizes-script");
+    const region = page.getByRole("region", { name: way });
+    const upload = region.locator("[data-slot=file-upload]");
+    const empty = await sizesOf(upload);
+    const chooser = await pickerFrom(page, async () => {
+      await region.getByRole("button", { name: "Choose files" }).click();
+    });
+    await chooser.setFiles([file("notes.pdf", "application/pdf", 1200)]);
+    await expect(upload.locator("[data-slot=file-input-item]")).toHaveCount(1);
+    const full = await sizesOf(upload);
+    // Still the page's size: the zone gives the row its room, the row standing at its own height.
+    expect(Math.abs(full.upload - empty.upload)).toBeLessThanOrEqual(0.5);
+    expect(full.zone).toBeLessThan(empty.zone);
+    const own = await ownSizesOf(upload);
+    expect(full.rows).toStrictEqual(own.rows);
+  });
+}
