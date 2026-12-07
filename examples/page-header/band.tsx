@@ -21,6 +21,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@grasp-os/ui/components/sidebar";
 import {
   FileIcon,
@@ -82,12 +83,58 @@ const paragraphs = Array.from(
     `Point ${index + 1}: who in Finance owns which close, what they asked for, and what still needs an answer before the interviews.`
 );
 
+// The page's banner head. Its Details opens and closes the panel in the layout shown: beside the
+// page, or its sheet on a narrow window. A Button itself, so the head folds it on a phone.
+const FinanceHead = ({
+  details,
+  detailsSheet,
+  onDetailsChange,
+  onDetailsSheetChange,
+}: {
+  details: boolean;
+  detailsSheet: boolean;
+  onDetailsChange: (open: boolean) => void;
+  onDetailsSheetChange: (open: boolean) => void;
+}) => {
+  const { isMobile } = useSidebar();
+  const open = isMobile ? detailsSheet : details;
+  return (
+    <PageHeader
+      variant="banner"
+      title="Finance"
+      description="8 people. Not interviewed yet."
+      actions={
+        <>
+          <Button size="icon-sm" variant="ghost" aria-label="Add to favourites">
+            <Icon icon={StarIcon} />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Copy the link">
+            <Icon icon={LinkIcon} />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={open}
+            onClick={() => {
+              (isMobile ? onDetailsSheetChange : onDetailsChange)(!open);
+            }}
+          >
+            Details
+          </Button>
+        </>
+      }
+    />
+  );
+};
+
 // A note's page, its head a banner (PageHeader variant="banner"): flush under the shell's header,
 // edge to edge of the card, the dither faint behind the title, one hairline along its foot. Its
 // actions stand on the title's line; Details opens the page's own panel, where the band ends at the
 // panel's line.
 export default function PageHeaderBand() {
+  // The panel keeps one state beside the page and one for its sheet on a narrow window.
   const [details, setDetails] = useState(false);
+  const [detailsSheet, setDetailsSheet] = useState(false);
   return (
     <div {...stylex.props(layout.window)}>
       <AppShell
@@ -138,6 +185,8 @@ export default function PageHeaderBand() {
         }
         panelOpen={details}
         onPanelOpenChange={setDetails}
+        panelOpenMobile={detailsSheet}
+        onPanelOpenMobileChange={setDetailsSheet}
       >
         <AppShellHeader
           breadcrumb={[
@@ -147,38 +196,11 @@ export default function PageHeaderBand() {
           title="Finance"
         />
         <AppShellPage>
-          <PageHeader
-            variant="banner"
-            title="Finance"
-            description="8 people. Not interviewed yet."
-            actions={
-              <>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Add to favourites"
-                >
-                  <Icon icon={StarIcon} />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Copy the link"
-                >
-                  <Icon icon={LinkIcon} />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={details}
-                  onClick={() => {
-                    setDetails(!details);
-                  }}
-                >
-                  Details
-                </Button>
-              </>
-            }
+          <FinanceHead
+            details={details}
+            detailsSheet={detailsSheet}
+            onDetailsChange={setDetails}
+            onDetailsSheetChange={setDetailsSheet}
           />
           <div {...stylex.props(layout.body)}>
             {paragraphs.map((text) => (
