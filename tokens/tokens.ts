@@ -1044,37 +1044,6 @@ export const groups: TokenGroup[] = [
             dark: "oklch(0.96 0.02 150 / 0.14)",
             use: "A ghost control's fill while pressed.",
           },
-          // The tints above laid over the page as one solid colour, each at its tint's own share:
-          // the same colour on the page, and nothing behind a surface showing through it. Kept in
-          // step with the tints' alpha.
-          {
-            name: "control-hover-solid",
-            category: "colors",
-            value: "{control-hover}",
-            dark: "color-mix(in srgb, oklch(0.96 0.02 150) 12%, {background})",
-            use: "control-hover as one solid colour: under a pointer on a surface with a fill of its own (an outlined row).",
-          },
-          {
-            name: "control-active-solid",
-            category: "colors",
-            value: "{control-active}",
-            dark: "color-mix(in srgb, oklch(0.96 0.02 150) 16%, {background})",
-            use: "control-active as one solid colour: pressed, on a surface with a fill of its own.",
-          },
-          {
-            name: "accent-solid",
-            category: "colors",
-            value: "color-mix(in srgb, oklch(0.29 0.05 162) 6%, {background})",
-            dark: "color-mix(in srgb, oklch(0.96 0.02 150) 8%, {background})",
-            use: "accent as one solid colour: under a pointer on a muted surface.",
-          },
-          {
-            name: "accent-active-solid",
-            category: "colors",
-            value: "color-mix(in srgb, oklch(0.29 0.05 162) 10%, {background})",
-            dark: "color-mix(in srgb, oklch(0.96 0.02 150) 14%, {background})",
-            use: "accent-active as one solid colour: pressed, on a muted surface.",
-          },
           {
             name: "secondary",
             category: "colors",
@@ -4817,15 +4786,6 @@ export const contrastPairs: ContrastPair[] = [
       on,
       text,
     }))
-  ),
-  // A pressable surface's words under a pointer and pressed, on its solid tints.
-  ...["foreground", "body-foreground", "muted-foreground"].flatMap((text) =>
-    [
-      "control-hover-solid",
-      "control-active-solid",
-      "accent-solid",
-      "accent-active-solid",
-    ].map((on): ContrastPair => ({ kind: "text", on, text }))
   ),
   ...["mint-deep", "pine", "lavender"].map((text): ContrastPair => ({
     kind: "text",

@@ -159,14 +159,3 @@ describe(themer, () => {
     expect(resolve("primary", "dark")).toBe("oklch(0.27 0.1 178)");
   });
 });
-
-describe("a tint laid over a ground as one colour", () => {
-  test("measures as the tint at that share laid over the ground", async () => {
-    const { contrast } = await import("../tokens/contrast.ts");
-    const text = "oklch(0.6 0.02 160)";
-    const ground = "oklch(0.235 0.032 168)";
-    expect(
-      contrast(text, `color-mix(in srgb, oklch(0.96 0.02 150) 12%, ${ground})`)
-    ).toBe(contrast(text, "oklch(0.96 0.02 150 / 0.12)", ground));
-  });
-});

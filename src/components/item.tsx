@@ -109,8 +109,8 @@ export interface ItemProps {
    * Where the thing it stands for is, in Stepper's words: `complete` for a choice taken or a thing
    * done. Its edge turns the success colour with a soft glow inside it, and its title is followed
    * by the I18nProvider's word for it (`item.states.complete`, "done") for a screen reader, unless
-   * the row carries `aria-pressed`, which says it already. Put an ItemStatusMark in it for a mark
-   * that does not rest on colour.
+   * the row is a toggle button that is on (`aria-pressed`), whose state says it already. Put an
+   * ItemStatusMark in it for a mark that does not rest on colour.
    */
   status?: ItemStatus;
   /**
@@ -284,7 +284,11 @@ const styles = stylex.create({
   focusBand: {
     outline: {
       default: "none",
-      ":has([data-row-press]:focus-visible)": `${sizes.ringWidth} solid ${colors.ring}`,
+      // In forced colours the system's highlight, as the kit's other rings, apart from the edge.
+      ":has([data-row-press]:focus-visible)": {
+        default: `${sizes.ringWidth} solid ${colors.ring}`,
+        [FORCED]: `${sizes.ringWidth} solid Highlight`,
+      },
     },
     outlineOffset: `calc(-1 * ${sizes.ringWidth})`,
   },
@@ -411,26 +415,21 @@ const styles = stylex.create({
       ":active": { default: colors.accentActive, [HOVER]: colors.accentActive },
     },
   },
-  // A surface with a fill of its own keeps a solid one under the pointer and the press: the tints
-  // as one colour each, so nothing behind the page ever shows through the row.
   linkOutline: {
     backgroundColor: {
       default: colors.card,
-      ":hover": { default: null, [HOVER]: colors.controlHoverSolid },
+      ":hover": { default: null, [HOVER]: colors.controlHover },
       ":active": {
-        default: colors.controlActiveSolid,
-        [HOVER]: colors.controlActiveSolid,
+        default: colors.controlActive,
+        [HOVER]: colors.controlActive,
       },
     },
   },
   linkMuted: {
     backgroundColor: {
       default: colors.muted,
-      ":hover": { default: null, [HOVER]: colors.accentSolid },
-      ":active": {
-        default: colors.accentActiveSolid,
-        [HOVER]: colors.accentActiveSolid,
-      },
+      ":hover": { default: null, [HOVER]: colors.accent },
+      ":active": { default: colors.accentActive, [HOVER]: colors.accentActive },
     },
   },
   // A row whose actions, header or footer may wrap: on lines of their own, a gap between them.
@@ -819,7 +818,7 @@ const RowSize = createContext<ItemSize>("default");
 const RowLoading = createContext(false);
 // Where the thing the row stands for is, for its title's words and its ItemStatusMark.
 const RowStatus = createContext<ItemStatus | undefined>(undefined);
-// Whether the row is a toggle button (`aria-pressed`), whose state says its status already.
+// Whether the row is a toggle button that is on (`aria-pressed`), whose state says its status.
 const RowToggles = createContext(false);
 // In a link or a button row: the press its title carries, stretched over the row, and the id its
 // description takes, so the press is named by the title and described by the description.
@@ -1175,7 +1174,7 @@ const Parts = ({
   status,
   toggles,
 }: RowShape & {
-  /** Whether the row is drawn as a toggle button, whose pressed state says its status. */
+  /** Whether the row's pressed state says its status: a toggle button that is on. */
   toggles: boolean;
 }) => (
   <RowSize value={size}>
@@ -1206,6 +1205,8 @@ const PressRow = ({
   const linked = href !== undefined && href !== "";
   // Only a row drawn as a button is a toggle: a link's or a router's element takes no aria-pressed.
   const toggles = pressed !== undefined && !linked && element === undefined;
+  // Its pressed state says the status only while it is on: a toggle that is off still says it.
+  const saysStatus = toggles && pressed;
   const press: Press = {
     id,
     href: linked ? href : undefined,
@@ -1224,7 +1225,7 @@ const PressRow = ({
     >
       {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- compiled */}
       <TitlePress value={press}>
-        <Parts {...shape} toggles={toggles} />
+        <Parts {...shape} toggles={saysStatus} />
       </TitlePress>
       {(linked || element !== undefined) && showChevron && <Chevron />}
     </div>

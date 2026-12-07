@@ -1,7 +1,7 @@
 // What the token files are made from: the tokens of tokens/tokens.ts resolved, named and checked,
 // and the themes of tokens/themes.ts laid over them. Pure functions of their arguments, so the
 // generator and its tests share them; tokens/generate.ts writes the files.
-import { contrast, parseColour } from "./contrast.ts";
+import { contrast, parseOklch } from "./contrast.ts";
 import type { Theme } from "./themes.ts";
 import type { Category, ContrastPair, HueBand, Token } from "./tokens.ts";
 
@@ -101,19 +101,16 @@ export const resolver = (
   return resolve;
 };
 
-/** A colour the tokens write: oklch(), or a tint laid over a ground as one (color-mix in sRGB). */
-export const isColourValue = (value: string) =>
-  value.startsWith("oklch(") || value.startsWith("color-mix(in srgb,");
+export const isColourValue = (value: string) => value.startsWith("oklch(");
 
-/** A single colour: an oklch(), a tint laid over a ground as one, or a colour token's reference. */
+/** A single colour: an oklch() or a reference to a colour token. */
 const isOneColour = (
   value: string,
   isColourToken: (name: string) => boolean
 ) => {
   const ref = /^\{(?<name>[a-z0-9-]+)\}$/u.exec(value)?.groups?.name;
   return ref === undefined
-    ? /^oklch\([^)]*\)$/u.test(value) ||
-        /^color-mix\(in srgb,.*\)$/u.test(value)
+    ? /^oklch\([^)]*\)$/u.test(value)
     : isColourToken(ref);
 };
 
@@ -370,7 +367,7 @@ export const measurePair = (
   const ratio = (scheme: Scheme) => {
     const ground = resolve(pair.on, scheme);
     const base =
-      parseColour(ground).a < 1 ? resolve("background", scheme) : undefined;
+      parseOklch(ground).a < 1 ? resolve("background", scheme) : undefined;
     return contrast(resolve(pair.text, scheme), ground, base);
   };
   const light = ratio("light");

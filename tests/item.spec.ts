@@ -701,6 +701,11 @@ test("a complete row's press shows the keyboard's ring, and in forced colours th
       await row.evaluate((element) => {
         const style = getComputedStyle(element);
         const edge = getComputedStyle(element, "::after");
+        // The ring's colour against the edge's: apart, or the same ink.
+        const apart =
+          style.outlineStyle !== "none" && edge.content !== "none"
+            ? style.outlineColor !== edge.borderTopColor
+            : null;
         return {
           outline:
             style.outlineStyle === "none"
@@ -710,6 +715,7 @@ test("a complete row's press shows the keyboard's ring, and in forced colours th
             edge.content === "none"
               ? "none"
               : `${edge.borderTopStyle} ${edge.borderTopWidth}`,
+          apart,
         };
       });
     await page.mouse.click(1, 1);
@@ -720,39 +726,28 @@ test("a complete row's press shows the keyboard's ring, and in forced colours th
     return { rest, focused: await ring() };
   };
   expect(await looks("none")).toStrictEqual({
-    rest: { outline: "none", edge: "none" },
-    focused: { outline: "solid 2px", edge: "none" },
+    rest: { outline: "none", edge: "none", apart: null },
+    focused: { outline: "solid 2px", edge: "none", apart: null },
   });
+  // In forced colours the ring is the system's highlight, apart from the edge's text colour.
   expect(await looks("active")).toStrictEqual({
-    rest: { outline: "none", edge: "solid 1px" },
-    focused: { outline: "solid 2px", edge: "solid 1px" },
+    rest: { outline: "none", edge: "solid 1px", apart: null },
+    focused: { outline: "solid 2px", edge: "solid 1px", apart: true },
   });
 });
 
-test("a pressable row's fill under the pointer and the press is one solid colour, the press shows under a mouse, and the open row keeps its fill", async ({
+test("a pressable row's fill under the pointer and the press is main's tint, the press shows under a mouse, and the open row keeps its fill", async ({
   page,
 }) => {
   await openExample(page, "item", "grid", { theme: "dark" });
   const slack = page.getByRole("link", { name: /^Slack/u });
   const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
-  const hover = await colourOf(page, "control-hover-solid");
-  const press = await colourOf(page, "control-active-solid");
-  const solid = async () =>
-    await row.evaluate((element) => {
-      const canvas = document.createElement("canvas").getContext("2d");
-      if (canvas === null) {
-        return false;
-      }
-      canvas.fillStyle = getComputedStyle(element).backgroundColor;
-      canvas.fillRect(0, 0, 1, 1);
-      return canvas.getImageData(0, 0, 1, 1).data.at(3) === 255;
-    });
+  const hover = await colourOf(page, "control-hover");
+  const press = await colourOf(page, "control-active");
   await slack.hover();
   await expect(row).toHaveCSS("background-color", hover);
-  expect(await solid()).toBe(true);
   await page.mouse.down();
   await expect(row).toHaveCSS("background-color", press);
-  expect(await solid()).toBe(true);
   await page.mouse.up();
   // The open one of a list keeps its selected fill under a pointer.
   await openExample(page, "item", "router");

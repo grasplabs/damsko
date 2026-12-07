@@ -1,5 +1,6 @@
 // An Item's status in words, drawn on the server: said after the title unless the row really is a
-// toggle button, whose pressed state says it; a link or a plain row says it whatever it is given.
+// toggle button that is on, whose pressed state says it; a link or a plain row says it whatever it
+// is given.
 //
 //   pnpm exec vp test scripts/item-status.test.tsx
 import { renderToStaticMarkup } from "react-dom/server";
@@ -39,5 +40,13 @@ describe("a complete row's status in words", () => {
 
   test("a plain row says it in words", () => {
     expect(draw({}).includes(", done")).toBeTruthy();
+  });
+
+  test("a toggle button that is off still says it in words", () => {
+    const markup = draw({ onClick: () => null, "aria-pressed": false });
+    expect({
+      pressed: markup.includes('aria-pressed="false"'),
+      said: markup.includes(", done"),
+    }).toStrictEqual({ pressed: true, said: true });
   });
 });
