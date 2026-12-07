@@ -2721,6 +2721,43 @@ const focused = () =>
     ? document.activeElement
     : null;
 
+/**
+ * What takes focus after an action, in the table at `root`: what held it (`was`), else, after a
+ * row's action (`from`: its row and the rows then shown), the nearest thing that can take it.
+ */
+const focusAfter = (
+  root: HTMLElement | null,
+  was: HTMLElement | null,
+  from: { id: string; ids: string[] } | null
+) => {
+  // A row, by its id: every row of a table with row actions holds its mark, a menu or none.
+  const rowOf = (id: string) =>
+    root
+      ?.querySelector(`[data-row-actions="${CSS.escape(id)}"]`)
+      ?.closest("tr");
+  const actionsOf = (id: string) =>
+    rowOf(id)?.querySelector<HTMLElement>("[data-row-actions] button");
+  const targetOf = (id: string) =>
+    rowOf(id)?.querySelector<HTMLElement>("[data-row-target]");
+  // What in another row can take focus: its target, if it opens, else its menu.
+  const reachOf = (id: string) => targetOf(id) ?? actionsOf(id);
+  const at = from === null ? -1 : from.ids.indexOf(from.id);
+  const beside = [
+    ...(from?.ids.slice(at + 1) ?? none),
+    ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
+  ]
+    .map(reachOf)
+    .find((each) => each !== null && each !== undefined);
+  return (
+    (was?.isConnected === true ? was : undefined) ??
+    (from === null ? undefined : (actionsOf(from.id) ?? targetOf(from.id))) ??
+    beside ??
+    root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
+    root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]") ??
+    root?.querySelector<HTMLElement>("table")
+  );
+};
+
 /** A Table that sorts, searches, selects rows and pages through them. */
 export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const { "aria-label": label, pageSize } = props;
@@ -2733,7 +2770,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   // (its target, when the action left it none), or, when the action took the row away, to the next
   // row that has either (its target first), else the one before; a row with neither is passed. If
   // that is gone too (the bar leaves when nothing is selected any more), the head's checkbox takes
-  // it, the nearest control that is always there, else the table's own box.
+  // it, the nearest control that is always there, else the table's own box, else the table itself.
   const back = useRef<HTMLElement | null>(null);
   const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
   const settle = useRef(false);
@@ -2746,31 +2783,11 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
     const from = rowBack.current;
     back.current = null;
     rowBack.current = null;
-    const root = holder.current;
-    // A row, by its id: every row of a table with row actions holds its mark, a menu or none.
-    const rowOf = (id: string) =>
-      root
-        ?.querySelector(`[data-row-actions="${CSS.escape(id)}"]`)
-        ?.closest("tr");
-    const actionsOf = (id: string) =>
-      rowOf(id)?.querySelector<HTMLElement>("[data-row-actions] button");
-    const targetOf = (id: string) =>
-      rowOf(id)?.querySelector<HTMLElement>("[data-row-target]");
-    // What in another row can take focus: its target, if it opens, else its menu.
-    const reachOf = (id: string) => targetOf(id) ?? actionsOf(id);
-    const at = from === null ? -1 : from.ids.indexOf(from.id);
-    const beside = [
-      ...(from?.ids.slice(at + 1) ?? none),
-      ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
-    ]
-      .map(reachOf)
-      .find((each) => each !== null && each !== undefined);
-    const next =
-      (was?.isConnected === true ? was : undefined) ??
-      (from === null ? undefined : (actionsOf(from.id) ?? targetOf(from.id))) ??
-      beside ??
-      root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
-      root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]");
+    const next = focusAfter(holder.current, was, from);
+    // The table itself takes focus from a script only (out of the Tab order), and says its name.
+    if (next?.tagName === "TABLE") {
+      next.tabIndex = -1;
+    }
     next?.focus({ preventScroll: true });
   });
   const view: View<Row> = { model, props, words, unit };

@@ -705,30 +705,21 @@ const actOnRow = async (page: Page, row: string, action: string) => {
   await page.keyboard.press("Enter");
 };
 
-test("an action that leaves its row nothing to do gives focus to that row, not the next", async ({
-  page,
-}) => {
-  await openExample(page, "data-table", "some-actions");
-  const table = page.getByRole("table", { name: "Reports" });
-  await actOnRow(page, "Quarterly summary", "Hand over to Jonas Weber");
-  await expect(
-    table.getByRole("button", { name: /^Actions for/u })
-  ).toHaveCount(0);
-  // The row stays, its menu gone: its own link takes focus.
-  await expect(
-    table.getByRole("link", { name: "Quarterly summary" })
-  ).toBeFocused();
-});
-
-test("an action that takes its row away gives focus to the next row, though that row has no menu", async ({
-  page,
-}) => {
-  await openExample(page, "data-table", "some-actions");
-  const table = page.getByRole("table", { name: "Reports" });
-  await actOnRow(page, "Quarterly summary", "Archive");
-  await expect(table.locator("tbody tr")).toHaveCount(3);
-  // The next report, which only opens: its link, not the page.
-  await expect(
-    table.getByRole("link", { name: "Supplier list for the spring" })
-  ).toBeFocused();
-});
+for (const [done, action] of [
+  ["handed over", "Hand over to Jonas Weber"],
+  ["archived", "Archive"],
+] as const) {
+  test(`with no row left that can take focus, a report ${done} gives it to the table itself, not the page`, async ({
+    page,
+  }) => {
+    await openExample(page, "data-table", "some-actions");
+    const table = page.getByRole("table", { name: "Reports" });
+    await actOnRow(page, "Quarterly summary", action);
+    await expect(
+      table.getByRole("button", { name: /^Actions for/u })
+    ).toHaveCount(0);
+    await expect(table).toBeFocused();
+    // Out of the Tab order: it took focus from the script alone.
+    await expect(table).toHaveAttribute("tabindex", "-1");
+  });
+}

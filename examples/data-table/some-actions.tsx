@@ -9,8 +9,8 @@ const mine = "Amara Okafor";
 
 // Row actions for some rows only: a report can be renamed, handed over or archived by its owner, so
 // the rows of another owner's reports have nothing to open at their end, their cell left empty.
-// Each row opens its report. Handed over, a report keeps its row with nothing left to do, and focus
-// stays on it; archived, it leaves the list, and focus goes on to the next report.
+// Handed over, a report keeps its row with nothing left to do; archived, it leaves the list. With
+// no menu left in any row, focus goes to the table itself.
 export default function DataTableSomeActions() {
   const [rows, setRows] = useState(reports.slice(0, 4));
   return (
@@ -18,7 +18,6 @@ export default function DataTableSomeActions() {
       aria-label="Reports"
       rows={rows}
       getRowId={(report) => report.id}
-      getRowHref={(report) => `#${report.id}`}
       unit={{ one: "report", other: "reports" }}
       columns={[
         { id: "name", header: "Report", value: (report) => report.name },
