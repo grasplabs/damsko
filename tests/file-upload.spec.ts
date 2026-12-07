@@ -611,19 +611,55 @@ test("in forced colours Choose files out of use is drawn in the system's grey, i
   await expect(words).toHaveCSS("text-decoration-color", grey);
 });
 
-/** How the upload stands: its own height, its dropzone's, and its file rows' and refusals' heights. */
-const sizesOf = async (upload: Locator) =>
+/** One box's place on the page, top to bottom. */
+interface Span {
+  top: number;
+  bottom: number;
+  height: number;
+}
+
+/**
+ * How the upload stands: its own box, its parts in the order they stand in the upload and in UI
+ * SDK's root (each part that takes a place, not the hidden ones), its file rows and its refusals,
+ * and the height the dropzone's content needs (its padding and what it holds, packed).
+ */
+const standOf = async (upload: Locator) =>
   await upload.evaluate((root) => {
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
-    const height = (element: Element | null) =>
-      element === null ? 0 : element.getBoundingClientRect().height;
+    const span = (element: Element) => {
+      const { top, bottom, height } = element.getBoundingClientRect();
+      return { top, bottom, height };
+    };
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
+    const placed = (element: Element) =>
+      [...element.children].filter((child) => {
+        const look = getComputedStyle(child);
+        return look.position !== "absolute" && look.display !== "none";
+      });
+    const [inner] = placed(root);
+    const zone = root.querySelector("[data-slot=file-input-dropzone]");
+    const held = zone === null ? [] : placed(zone);
+    const [first] = held;
+    const last = held.at(-1);
+    // Its padding is read in px ("24px").
+    const look = zone === null ? null : getComputedStyle(zone);
+    const errors = root.querySelector("[data-slot=file-upload-errors]");
     return {
-      upload: height(root),
-      zone: height(root.querySelector("[data-slot=file-input-dropzone]")),
+      upload: span(root),
+      outer: placed(root).map(span),
+      parts: inner === undefined ? [] : placed(inner).map(span),
+      zone: zone === null ? null : span(zone),
+      zoneContent:
+        look === null || first === undefined || last === undefined
+          ? 0
+          : Number(look.paddingTop.slice(0, -2)) +
+            Number(look.paddingBottom.slice(0, -2)) +
+            span(last).bottom -
+            span(first).top,
       rows: [...root.querySelectorAll("[data-slot=file-input-item]")].map(
-        height
+        (row) => span(row).height
       ),
-      errors: height(root.querySelector("[data-slot=file-upload-errors]")),
+      errors: errors === null ? null : span(errors),
     };
   });
 
@@ -631,70 +667,175 @@ const sizesOf = async (upload: Locator) =>
  * The heights its file rows and refusals have on their own: the same upload with no size from the
  * page. Taken last, as it takes the page's size away.
  */
-const ownSizesOf = async (upload: Locator) => {
+const ownStandOf = async (upload: Locator) => {
   await upload.evaluate((root: HTMLElement) => {
     root.style.setProperty("height", "auto");
     root.style.setProperty("min-height", "0px");
     root.style.setProperty("flex", "none");
   });
-  return await sizesOf(upload);
+  return await standOf(upload);
 };
 
-test("made taller, the dropzone keeps its height once a file is chosen and once one is refused; the row and the refusal keep theirs", async ({
-  page,
-}) => {
-  await openExample(page, "file-upload", "tall");
-  const upload = page.locator("[data-slot=file-upload]");
-  const before = await sizesOf(upload);
-  expect(before.zone).toBeGreaterThanOrEqual(191.5);
-  await choose(page, "Choose files", [
-    file("notes.pdf", "application/pdf", 1200),
-  ]);
-  await expect(upload.locator("[data-slot=file-input-item]")).toHaveCount(1);
-  await choose(page, "Choose files", [file("photo.png", "image/png", 1200)]);
-  await expect(upload.locator("[data-slot=file-upload-errors]")).toBeVisible();
-  const after = await sizesOf(upload);
-  expect(Math.abs(after.zone - before.zone)).toBeLessThanOrEqual(0.5);
-  const own = await ownSizesOf(upload);
-  expect(after.rows).toStrictEqual(own.rows);
-  expect(after.errors).toBe(own.errors);
-});
+/** Each box stands `gap` below the one before it, the first at `top`: no room between them. */
+const expectPacked = (boxes: Span[], top: number, gap: number) => {
+  let at = top;
+  for (const box of boxes) {
+    expect(Math.abs(box.top - at)).toBeLessThanOrEqual(0.5);
+    at = box.bottom + gap;
+  }
+};
 
-for (const way of [
-  "A set height",
-  "A share of a flex column",
-  "A share of its container",
-]) {
-  test(`given ${way.toLowerCase()}, the dropzone fills it`, async ({
-    page,
-  }) => {
-    await openExample(page, "file-upload", "sizes-script");
-    const upload = page
-      .getByRole("region", { name: way })
-      .locator("[data-slot=file-upload]");
-    const empty = await sizesOf(upload);
-    // The page's size, all of it the dropzone's.
-    expect(empty.upload).toBeGreaterThan(200);
-    expect(Math.abs(empty.zone - empty.upload)).toBeLessThanOrEqual(0.5);
-  });
+const sizings = [
+  // The height the page gives, from the height its parts need.
+  { way: "No size", given: (content: number) => content },
+  { way: "A minHeight", given: (content: number) => Math.max(192, content) },
+  { way: "A set height", given: () => 260 },
+  {
+    way: "A share of a flex column",
+    given: (content: number) => Math.max(300, content),
+  },
+  {
+    way: "A share of its container",
+    given: (content: number) => Math.max(300, content),
+  },
+  { way: "A share of a flex column it may shrink in", given: () => 300 },
+];
 
-  test(`given ${way.toLowerCase()}, with a file the dropzone fills what the file's row leaves`, async ({
-    page,
-  }) => {
-    await openExample(page, "file-upload", "sizes-script");
-    const region = page.getByRole("region", { name: way });
-    const upload = region.locator("[data-slot=file-upload]");
-    const empty = await sizesOf(upload);
+/** What the upload is given in a step, and the file rows and refusal it then has. */
+interface Step {
+  files: string[];
+  rows: number;
+  refused: boolean;
+}
+
+/** What the upload is given in turn: nothing, a file, a refusal, three more files and a refusal. */
+const steps: Step[] = [
+  { files: [], rows: 0, refused: false },
+  { files: ["a.pdf"], rows: 1, refused: false },
+  { files: ["b.png"], rows: 1, refused: true },
+  { files: ["c.pdf", "d.pdf", "e.pdf"], rows: 4, refused: false },
+  { files: ["f.png"], rows: 4, refused: true },
+];
+
+type Stand = Awaited<ReturnType<typeof standOf>>;
+
+/** Gives the upload in `region` a step's files through its Choose files, as a person does. */
+const takeStep = async (page: Page, region: Locator, step: Step) => {
+  const upload = region.locator("[data-slot=file-upload]");
+  if (step.files.length > 0) {
     const chooser = await pickerFrom(page, async () => {
       await region.getByRole("button", { name: "Choose files" }).click();
     });
-    await chooser.setFiles([file("notes.pdf", "application/pdf", 1200)]);
-    await expect(upload.locator("[data-slot=file-input-item]")).toHaveCount(1);
-    const full = await sizesOf(upload);
-    // Still the page's size: the zone gives the row its room, the row standing at its own height.
-    expect(Math.abs(full.upload - empty.upload)).toBeLessThanOrEqual(0.5);
-    expect(full.zone).toBeLessThan(empty.zone);
-    const own = await ownSizesOf(upload);
-    expect(full.rows).toStrictEqual(own.rows);
+    await chooser.setFiles(
+      step.files.map((name) =>
+        file(
+          name,
+          name.endsWith(".png") ? "image/png" : "application/pdf",
+          1200
+        )
+      )
+    );
+  }
+  await expect(region.locator("[data-slot=file-input-item]")).toHaveCount(
+    step.rows
+  );
+  await expect(upload.locator("[data-slot=file-upload-errors]")).toHaveCount(
+    step.refused ? 1 : 0
+  );
+  return await standOf(upload);
+};
+
+/**
+ * Takes the upload in `region` through the steps and hands how it stands after each to `check`.
+ * Then its file rows and refusals are checked against the heights they have on their own.
+ */
+const throughTheSteps = async (
+  page: Page,
+  region: Locator,
+  check: (stand: Stand) => void
+) => {
+  let stand: Stand | undefined;
+  for (const step of steps) {
+    // oxlint-disable-next-line no-await-in-loop -- each step adds to what the one before left
+    stand = await takeStep(page, region, step);
+    check(stand);
+  }
+  const own = await ownStandOf(region.locator("[data-slot=file-upload]"));
+  expect(stand?.rows).toStrictEqual(own.rows);
+  expect(stand?.errors?.height).toBe(own.errors?.height);
+};
+
+/** The height the upload's parts need, with `grown` taken off what the dropzone has over its own. */
+const contentOf = (stand: Stand, grown: number) =>
+  stand.outer.reduce((sum, box) => sum + box.height, 0) +
+  12 * (stand.outer.length - 1) -
+  grown;
+
+for (const { way, given } of sizings) {
+  // The way as a title says it: "a minHeight", "no size".
+  const asked = `${way.charAt(0).toLowerCase()}${way.slice(1)}`;
+  test(`given ${asked}, the dropzone takes the room its files and refusals leave, never less than its content`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "sizes-script");
+    const region = page.getByRole("region", { name: `${way}, dropzone` });
+    await throughTheSteps(page, region, (stand) => {
+      if (stand.zone === null) {
+        throw new Error("The upload has no dropzone.");
+      }
+      // Dropzone and list 8 px apart in UI SDK's root, the refusals 12 below it: from the top, no
+      // room between them.
+      expectPacked(stand.parts, stand.upload.top, 8);
+      expectPacked(stand.outer, stand.upload.top, 12);
+      expect(stand.zone.height).toBeGreaterThanOrEqual(stand.zoneContent - 0.5);
+      // The upload is what the page gives for what its parts need. Where that is more, the
+      // dropzone has the rest: its content, its gaps and the other parts add up to the upload.
+      const content = contentOf(stand, stand.zone.height - stand.zoneContent);
+      expect(
+        Math.abs(stand.upload.height - given(content))
+      ).toBeLessThanOrEqual(0.5);
+      expect(
+        Math.abs(
+          stand.zone.height -
+            stand.zoneContent -
+            Math.max(0, stand.upload.height - content)
+        )
+      ).toBeLessThanOrEqual(0.5);
+    });
+  });
+
+  test(`given ${asked}, the button stands at the top with its files 8 px under it and its refusals 12 under those`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "sizes-script");
+    const region = page.getByRole("region", { name: `${way}, button` });
+    await throughTheSteps(page, region, (stand) => {
+      expect(stand.zone).toBeNull();
+      expect(stand.parts[0]?.height).toBe(32);
+      expectPacked(stand.parts, stand.upload.top, 8);
+      expectPacked(stand.outer, stand.upload.top, 12);
+      // Nothing grows: the upload is what the page gives for its parts, and any room over is
+      // under them.
+      expect(
+        Math.abs(stand.upload.height - given(contentOf(stand, 0)))
+      ).toBeLessThanOrEqual(0.5);
+    });
   });
 }
+
+test("a button with its list elsewhere has its refusals 12 px under it", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "sizes-script");
+  const region = page.getByRole("region", {
+    name: "A button with its list elsewhere",
+  });
+  await throughTheSteps(page, region, (stand) => {
+    expect(stand.parts).toHaveLength(1);
+    expect(stand.parts[0]?.height).toBe(32);
+    expectPacked(stand.outer, stand.upload.top, 12);
+    expect(
+      Math.abs(stand.upload.height - contentOf(stand, 0))
+    ).toBeLessThanOrEqual(0.5);
+  });
+});

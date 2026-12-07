@@ -29,8 +29,7 @@ export default defineConfig({
   // here, with the reason, never skipped inside the spec: the first visit is
   // read and a page pinch-zoomed through Chromium's protocol, Firefox has no
   // phone mode, WebKit's wheel is not a person's, and a real finger is
-  // Chromium's touch input. WebKit reads a grid item's percentage min-height against its container,
-  // not its own row, so an upload sized by a percentage minHeight grows by its files' rows there.
+  // Chromium's touch input.
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     {
@@ -44,7 +43,7 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"] },
       testIgnore: "first-visit.spec.ts",
       grepInvert:
-        /: a wheel reaches the end$|under a pinch zoom|, by a finger$|given a share of its container, with a file/u,
+        /: a wheel reaches the end$|under a pinch zoom|, by a finger$/u,
     },
   ],
 });

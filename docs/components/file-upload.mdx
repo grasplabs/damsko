@@ -19,7 +19,7 @@ The dropzone is the place to act: a press anywhere on it opens the picker, and u
 
 ## A taller dropzone
 
-Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle. The height is the dropzone's: as files come, their list stands under it at its own height, and the dropzone keeps its own. A height, or a share of a flex line or of its container, is the dropzone's too: it fills the room, and gives each file's row its room as files come. In Safari a `minHeight` that is a percentage holds until files come, then the upload grows by their rows, as Safari reads it against the whole upload rather than the dropzone's own row.
+Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle. The size a page gives (a `minHeight`, a height, a share of a flex column or of its container) is the whole upload's: the dropzone takes the room its files' rows and refusals leave, each at its own height, and never goes below its own content. With a `minHeight`, the dropzone gives up room to the files' rows as they come, down to its own content, and only then does the upload grow. The button form keeps its button, its list and its refusals at the top, at their own height.
 
 <Stage path="file-upload/tall" label="A taller dropzone" />
 

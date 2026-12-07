@@ -198,39 +198,43 @@ const openFromZone = (
 };
 
 const styles = stylex.create({
-  // The room a page gives the upload (a height, a share of a flex line, a minHeight) is its
-  // dropzone's: the dropzone's row is the one flexible track, here and in File Input's root, and the
-  // list and the refusals stand in rows of their own height after it, so no row is ever stretched.
-  // A minHeight is also handed down to the zone (`inherit`): a length holds the zone itself, so it
-  // keeps its height as files come and the upload grows; a percentage is read against the zone's own
-  // row, which the files' rows take their room from.
+  // The room a page gives the upload (a height, a share of a flex line, a minHeight) is the whole
+  // upload's; nothing of it is handed down. Its parts stand in a column, each at its own height: the
+  // dropzone takes the room left over, never less than its own content, and the button, the list
+  // and the refusals stay their own height, so the button form packs at the top by itself.
   root: {
     [iconVars.size]: size.iconSm,
     [iconVars.stroke]: size.iconStroke,
-    display: "grid",
-    gridTemplateRows: "1fr",
+    display: "flex",
+    flexDirection: "column",
     rowGap: space[3],
     minWidth: 0,
     fontFamily: font.sans,
   },
-  // UI SDK's own root holds the dropzone and the list: the same room between them.
+  // UI SDK's own root holds the dropzone (or the button) and the list: the same room between them.
   inner: {
-    display: "grid",
-    gridTemplateRows: "1fr",
+    display: "flex",
+    flexDirection: "column",
     rowGap: space[2],
     minWidth: 0,
-    minHeight: "inherit",
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: "auto",
   },
+  // With a dropzone it takes the upload's room left over, for its dropzone to take.
+  innerFills: { flexGrow: 1 },
   // The dropzone: a soft tint with the system's edge. Files over it deepen the tint; a file it will
   // not take turns the edge red.
   zone: {
     position: "relative",
     display: "grid",
     justifyItems: "center",
-    // Made taller by its caller (a minHeight on the upload, its own), it keeps its icon and line
-    // together in its middle.
+    // The room left over is its own, never less than its content: made taller, it keeps its icon
+    // and line together in its middle.
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: "auto",
     alignContent: "center",
-    minHeight: "inherit",
     rowGap: space[2],
     boxSizing: "border-box",
     minWidth: 0,
@@ -279,9 +283,10 @@ const styles = stylex.create({
   buttonBox: {
     position: "relative",
     display: "inline-flex",
-    justifySelf: "start",
-    // The flexible row's room is the dropzone's: the button stays its own height in it.
-    alignSelf: "start",
+    // Its own width at the start of the line, its own height.
+    alignSelf: "flex-start",
+    flexGrow: 0,
+    flexShrink: 0,
   },
   // Without script: the browser's own file input, unseen over the whole dropzone (or the button),
   // takes a click or a drop.
@@ -355,6 +360,8 @@ const styles = stylex.create({
   // files it takes no row, so no gap stands between the dropzone and the field's description.
   list: {
     display: { default: "grid", ":empty": "none" },
+    flexGrow: 0,
+    flexShrink: 0,
     rowGap: space[1],
     margin: 0,
     padding: 0,
@@ -418,6 +425,8 @@ const styles = stylex.create({
   },
   errors: {
     display: "grid",
+    flexGrow: 0,
+    flexShrink: 0,
     rowGap: space[1],
     margin: 0,
     padding: 0,
@@ -427,6 +436,9 @@ const styles = stylex.create({
     color: colors.destructive,
   },
 });
+
+// UI SDK's root in each form: with a dropzone it takes the room left over, for the dropzone.
+const innerOf = { dropzone: styles.innerFills, button: null };
 
 // One upload, start to end: `sent` once it resolves, `failed` once it rejects.
 const runUpload = async (job: {
@@ -890,7 +902,7 @@ export const FileUpload = ({
             ? words.removed(removed.map((file) => file.name))
             : null;
         }}
-        {...stylex.props(styles.inner)}
+        {...stylex.props(styles.inner, innerOf[variant])}
       >
         {variant === "button" ? (
           <span {...stylex.props(styles.buttonBox)}>
