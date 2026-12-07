@@ -58,6 +58,7 @@ import {
   namesOf,
   nativeInputOf,
   outOfUse,
+  useFormReset,
   useHandover,
 } from "./file-upload-handover";
 import { wellMarker } from "./file-upload.stylex";
@@ -460,8 +461,8 @@ const usePicture = (
   >,
   words: Words
 ) => {
-  const { value, defaultValue = null, onValueChange, onUpload } = props;
-  const [own, setOwn] = useState<string | null>(defaultValue);
+  const { value, defaultValue, onValueChange, onUpload } = props;
+  const [own, setOwn] = useState<string | null>(defaultValue ?? null);
   const kept = value === undefined ? own : value;
   const [pending, setPending] = useState<Pending | null>(null);
   const [said, setSaid] = useState("");
@@ -542,16 +543,19 @@ const usePicture = (
   };
 
   // Its form put back as it came: a preview being read is dropped, a save on its way stopped, and
-  // what was said goes. A picture not yet saved leaves the well; without `onUpload` the well holds
-  // its first picture again, as the form's own input does.
+  // what was said goes. A picture not yet saved leaves the well. Without `onUpload` the well holds
+  // its first picture again (`defaultValue`, else none), as the form's own input does; one the page
+  // keeps (`value`) with no `defaultValue` is the page's to put back, as UI SDK's controls leave it.
   const reset = () => {
     picked.current += 1;
     running.current?.abort();
     running.current = null;
     setPending(null);
     setSaid("");
-    if (!onUpload && kept !== defaultValue) {
-      commit(defaultValue, null);
+    const pagesOwn = value !== undefined && defaultValue === undefined;
+    const first = defaultValue ?? null;
+    if (!onUpload && !pagesOwn && kept !== first) {
+      commit(first, null);
     }
   };
 
@@ -780,12 +784,14 @@ export const ImageUpload = ({
   const shown = pending?.preview ?? kept;
   const status: Status = pending?.status ?? "idle";
 
+  // Its form put back: what was refused goes with the rest, though the live control may have had
+  // nothing to put back.
+  useFormReset(root, () => {
+    setError("");
+    reset();
+  });
+
   const change = (next: File[], details: FileInputValueChangeDetails) => {
-    if (details.reason === "reset") {
-      setError("");
-      reset();
-      return;
-    }
     const file = details.added[0] ?? next[0];
     if (file === undefined) {
       return;

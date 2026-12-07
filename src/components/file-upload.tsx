@@ -62,6 +62,7 @@ import {
   namesOf,
   nativeInputOf,
   outOfUse,
+  useFormReset,
   useHandover,
 } from "./file-upload-handover";
 import { Progress } from "./progress";
@@ -768,10 +769,15 @@ export const FileUpload = ({
   const { sending, send, drop } = useSending(onUpload, words, setSaid);
   // oxlint-disable-next-line react/hook-use-state -- a controller made once, never replaced
   const [files] = useState(createFileInputController);
+  const root = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLInputElement>(null);
   // Until the page runs its script, the browser's own file input does the work.
   const mounted = useHandover(native, files, () => {
     files.focus();
+  });
+  // Its form put back: its refusals go, though no file was taken to put back.
+  useFormReset(root, () => {
+    setErrors([]);
   });
   const descriptionId = useId();
   // The name it is sent under, its own or its Field's; and, until the script runs, the Field's
@@ -857,7 +863,11 @@ export const FileUpload = ({
   );
 
   return (
-    <div data-slot="file-upload" {...stylex.props(styles.root, style)}>
+    <div
+      ref={root}
+      data-slot="file-upload"
+      {...stylex.props(styles.root, style)}
+    >
       <FileInput
         multiple={multiple}
         accept={accept}

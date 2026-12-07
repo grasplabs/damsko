@@ -6,7 +6,13 @@
 
 import * as stylex from "@stylexjs/stylex";
 import type { FileInputController } from "@ui-sdk/react/file-input";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { RefObject } from "react";
 
 import type { FieldControlProps } from "./field";
@@ -125,18 +131,6 @@ export const nativeInputOf = ({
 });
 
 /**
- * The files chosen in the browser's own input, copied, and the input emptied: a second mount
- * (StrictMode's) finds nothing to take again.
- */
-const takeFiles = (input: HTMLInputElement | null): File[] => {
-  const chosen = [...(input?.files ?? [])];
-  if (input !== null && chosen.length > 0) {
-    input.value = "";
-  }
-  return chosen;
-};
-
-/**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
  * the browser's own input, drawn only until then; files chosen in it move over to `files`, the live
  * File Input's controller, once. `takeFocus` gives focus to the control that takes its place, and
@@ -149,38 +143,66 @@ export const useHandover = (
 ): boolean => {
   const [mounted, setMounted] = useState(false);
   const held = useRef(false);
-  // What was chosen before the script ran, taken out of the browser's own input as the page wakes.
+  // What was chosen before the script ran: copied, and left in the browser's own input, which goes
+  // on carrying it with the form until the live control takes its place. A second mount
+  // (StrictMode's) copies the same files again.
   const early = useRef<File[]>([]);
 
   useEffect(() => {
     const input = native.current;
     held.current = input !== null && input === document.activeElement;
-    const taken = takeFiles(input);
-    if (taken.length > 0) {
-      early.current = taken;
-    }
+    early.current = [...(input?.files ?? [])];
     // oxlint-disable-next-line react/set-state-in-effect -- the browser's own input hands over only once the page runs its script
     setMounted(true);
   }, [native]);
 
-  // Added once the live control is there, after StrictMode's mount, unmount and mount, so what
-  // the upload does with them (a preview, a send) is not stopped by the unmount between.
-  useEffect(() => {
-    if (!mounted || early.current.length === 0) {
+  // As the input leaves, before the page is drawn again or the browser takes a key: its files are
+  // in the live control and focus is on it, so neither a send nor a key falls in between.
+  useLayoutEffect(() => {
+    if (!mounted) {
       return;
     }
     const taken = early.current;
     early.current = [];
-    files.addFiles(taken);
-  }, [mounted, files]);
-
-  // As the input leaves, before the browser takes a key: none falls on the page in between.
-  useLayoutEffect(() => {
-    if (mounted && held.current) {
+    if (taken.length > 0) {
+      files.addFiles(taken);
+    }
+    if (held.current) {
       held.current = false;
       takeFocus();
     }
-  }, [mounted, takeFocus]);
+  }, [mounted, files, takeFocus]);
 
   return mounted;
+};
+
+/**
+ * Runs `run` when the form round `inside` is put back as it came (`form.reset()`, a reset button),
+ * as UI SDK's own controls follow it: a moment later, once the form's own inputs have, and not when
+ * the reset was stopped. Heard even when the live control has nothing to put back.
+ */
+export const useFormReset = (
+  inside: RefObject<HTMLElement | null>,
+  run: () => void
+) => {
+  const onReset = useEffectEvent(run);
+  useEffect(() => {
+    const heard = (event: Event) => {
+      if (
+        event.target === null ||
+        event.target !== inside.current?.closest("form")
+      ) {
+        return;
+      }
+      setTimeout(() => {
+        if (!event.defaultPrevented) {
+          onReset();
+        }
+      }, 0);
+    };
+    document.addEventListener("reset", heard, true);
+    return () => {
+      document.removeEventListener("reset", heard, true);
+    };
+  }, [inside]);
 };
