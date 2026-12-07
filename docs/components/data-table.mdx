@@ -112,9 +112,15 @@ More rows come as the last one scrolls into view, with placeholders while they d
 
 ## Nothing yet, loading, error
 
-Each says so in words, in the rows' place: `emptyState`, `loading` and `error`.
+Each says so in words, in the rows' place: `emptyState`, `loading` and `error`. Before the table's own code is there (a page's pending state), [Data table skeleton](/components/data-table-skeleton) stands in its place, as the table stands while `loading`.
 
 <Stage path="data-table/outcomes" label="Nothing yet, loading, failed" />
+
+## Actions for some rows
+
+`rowActions` gives each row what can be done to it. A row with nothing to do (`[]`) has no menu at its end: its cell stays, empty, so the columns and the row's height hold.
+
+<Stage path="data-table/some-actions" label="Actions for some rows" />
 
 ## Nothing matches
 
@@ -396,7 +402,7 @@ Hover and keyboard focus are forced from the parts' own CSS; the rest are props.
   label="DataTableColumn"
 />
 <Props
-  source="src/components/data-table/data-table.tsx"
+  source="src/components/data-table-skeleton.tsx"
   type="DataTableSort"
   label="DataTableSort"
 />

@@ -660,3 +660,35 @@ test("a narrow table keeps the person whole: their initials, their name and thei
   await expect(table.getByText("amara@contoso.example")).toBeVisible();
   await expect(table.getByText("AO", { exact: true })).toBeVisible();
 });
+
+test("a row with nothing to do has no menu at its end, its cell kept, and the rows keep one height", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "some-actions");
+  const table = page.getByRole("table", { name: "Reports" });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(4);
+  // The owner's report opens its own menu; no other row has one to open.
+  await expect(
+    table.getByRole("button", { name: /^Actions for/u })
+  ).toHaveCount(1);
+  await table
+    .getByRole("button", { name: "Actions for Quarterly summary" })
+    .click();
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Every row as many cells as the head has columns, and as tall as the row with the menu (to
+  // within the pixel a row's edge is snapped to).
+  const cells = await rows.evaluateAll((all) =>
+    all.map((row) => row.children.length)
+  );
+  const heads = await table.locator("thead th").count();
+  expect(cells).toStrictEqual([heads, heads, heads, heads]);
+  const heights = await rows.evaluateAll((all) =>
+    all.map((row) => row.getBoundingClientRect().height)
+  );
+  const withMenu = heights[0] ?? 0;
+  for (const height of heights) {
+    expect(Math.abs(height - withMenu)).toBeLessThanOrEqual(1);
+  }
+});

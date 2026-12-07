@@ -1,0 +1,92 @@
+---
+title: Data table skeleton
+description: A data table while its own code and rows are on their way, standing as the table will.
+---
+
+<Head
+  lead={frontmatter.description}
+  install="pnpm dlx shadcn@4.23.0 add @damsko/data-table-skeleton"
+  use={
+    'import { DataTableSkeleton } from "@grasp-os/ui/components/data-table-skeleton";'
+  }
+/>
+
+## Basic usage
+
+For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the table's own `columns`, `defaultSort`, `density`, `pageSize` and `unit`, and its head, its sort's marks and its rows stand as the table's will. Nothing in it can be pressed or reached until the table is there.
+
+<Stage path="data-table-skeleton/basic" label="Basic usage" />
+
+<Part title="Using it" />
+
+## When to use it
+
+<Intent
+  of="data-table-skeleton"
+  always={[
+    "The table's own columns, order, density and page size, so nothing moves when it comes.",
+    "A table whose own code comes later than the page: a route's pending state.",
+  ]}
+  never={[
+    "A table already on the page that waits for its rows: give it `loading`.",
+    "Columns or an order the table will not have.",
+  ]}
+/>
+
+## Specification
+
+<Rows
+  title="Values"
+  rows={[
+    {
+      key: "Head, rows and placeholders",
+      value: "Data table's while `loading`",
+      note: "a page of rows, or 5",
+    },
+    {
+      key: "A sortable column's name",
+      value: "Its sort's mark, as the table draws it",
+      note: "the column in `defaultSort` shows its order",
+    },
+  ]}
+/>
+<Rows
+  title="Behaviour"
+  rows={[
+    {
+      key: "Pressing",
+      value: "Nothing in it takes a press or focus (`inert`).",
+    },
+  ]}
+/>
+<Rows
+  title="Accessibility"
+  rows={[
+    {
+      key: "The region",
+      value: "`aria-busy`, with a status that says the rows are loading",
+      note: "Data table's own words, `dataTable.loading`",
+    },
+  ]}
+/>
+
+<Reference>
+
+## API
+
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonProps"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonColumn"
+  label="DataTableSkeletonColumn"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSort"
+  label="DataTableSort"
+/>
+
+</Reference>
