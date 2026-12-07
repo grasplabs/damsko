@@ -15,6 +15,14 @@ Given `onUpload`, each file is sent as it arrives and shows how far it is; a fai
 
 <Stage path="file-upload/basic" label="Basic usage" />
 
+The dropzone is the place to act: a press anywhere on it opens the picker, and under the pointer its tint and edge deepen, its ground staying solid under them. In its line, Choose files is underlined words, as a link in a sentence; the button form (`variant="button"`) keeps a button.
+
+## A taller dropzone
+
+Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle.
+
+<Stage path="file-upload/tall" label="A taller dropzone" />
+
 ## One file, with the form
 
 Without `onUpload` the files go with the form. Without `multiple`, a new file takes the old one's place. Without script it is a plain file field.
@@ -50,12 +58,40 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
 ## Specification
 
 <Rows
+  title="Values"
+  rows={[
+    {
+      group: "Dropzone",
+      key: "Fill",
+      value:
+        "A solid ground; a tint laid over it under the pointer and while files are over it",
+      tokens: ["muted", "accent", "accent-active"],
+    },
+    {
+      group: "Dropzone",
+      key: "Edge",
+      value:
+        "{border-strong}; under the pointer and while files are over it a 1px line",
+      note: "a file it will not take: the destructive edge",
+      tokens: ["input-border-hover"],
+    },
+    {
+      group: "Dropzone",
+      key: "Choose files",
+      value:
+        "The line's own words, underlined {link-underline-width}, {link-underline-offset} below",
+      note: "under the pointer the line in the words' colour",
+      tokens: ["link-underline"],
+    },
+  ]}
+/>
+<Rows
   title="Accessibility"
   rows={[
     {
       key: "Choose",
       value:
-        "A button that opens the picker, described by what it takes; Tab reaches it",
+        "A button that opens the picker, described by what it takes; Tab reaches it. A press elsewhere on the dropzone opens it too, a pointer's way only: the keyboard has the button",
     },
     {
       key: "List",

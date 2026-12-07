@@ -260,3 +260,144 @@ test("a file's row wears the mark of its kind", async ({ page }) => {
   await expect(page.getByRole("listitem")).toHaveCount(2);
   expect(await markOf("contract.pdf")).not.toBe(await markOf("scan.png"));
 });
+
+/** Counts each time the page's file input is clicked, which is how the picker opens. */
+const countPickerOpens = async (page: Page): Promise<() => Promise<number>> => {
+  await page.evaluate(() => {
+    window.pickerOpens = 0;
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.target.type === "file"
+        ) {
+          window.pickerOpens = (window.pickerOpens ?? 0) + 1;
+        }
+      },
+      true
+    );
+  });
+  return async () => await page.evaluate(() => window.pickerOpens ?? 0);
+};
+
+declare global {
+  interface Window {
+    /** How many times the file input was clicked (`countPickerOpens`). */
+    pickerOpens?: number;
+  }
+}
+
+test("a press anywhere on the dropzone opens the picker, and a press on Choose files opens it once", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "basic");
+  const opens = await countPickerOpens(page);
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  // Its icon, above the line: no control of its own there.
+  const box = await zone.boundingBox();
+  const chooser = await pickerFrom(page, async () => {
+    await page.mouse.click(
+      (box?.x ?? 0) + (box?.width ?? 0) / 2,
+      (box?.y ?? 0) + 24
+    );
+  });
+  expect(chooser.isMultiple()).toBe(true);
+  expect(await opens()).toBe(1);
+  // The picker is answered before the next one opens, as a person closes it.
+  await chooser.setFiles([]);
+  const again = await pickerFrom(page, async () => {
+    await page.getByRole("button", { name: "Choose files" }).click();
+  });
+  expect(await opens()).toBe(2);
+  await again.setFiles([]);
+});
+
+test("Choose files in the dropzone is underlined words in its line, not a button's box", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "basic");
+  const words = page.getByRole("button", { name: "Choose files" });
+  const looks = await words.evaluate((button) => {
+    const style = getComputedStyle(button);
+    const line = button.parentElement;
+    return {
+      underlined: style.textDecorationLine.includes("underline"),
+      boxless:
+        style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+        style.boxShadow === "none",
+      // In the line's own words: the same size as "Drag files here".
+      sameSize:
+        line !== null &&
+        style.fontSize === getComputedStyle(line).fontSize &&
+        style.lineHeight === getComputedStyle(line).lineHeight,
+    };
+  });
+  expect(looks).toStrictEqual({
+    underlined: true,
+    boxless: true,
+    sameSize: true,
+  });
+});
+
+test("under the pointer the dropzone deepens its tint and edge, its ground solid under them", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "basic");
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  const look = async () =>
+    await zone.evaluate((element) => {
+      const style = getComputedStyle(element);
+      // Drawn on a canvas, the colour's alpha is read the same way in every engine.
+      const canvas = document.createElement("canvas").getContext("2d");
+      if (canvas === null) {
+        return null;
+      }
+      canvas.fillStyle = style.backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      return {
+        solid: canvas.getImageData(0, 0, 1, 1).data.at(3) === 255,
+        tinted: style.backgroundImage.includes("gradient"),
+        edge: style.boxShadow,
+      };
+    });
+  const rest = await look();
+  expect(rest).toMatchObject({ solid: true, tinted: false });
+  await zone.hover({ position: { x: 16, y: 16 } });
+  await expect
+    .poll(async () => {
+      const now = await look();
+      return {
+        solid: now?.solid,
+        tinted: now?.tinted,
+        deeperEdge: now?.edge !== rest?.edge,
+      };
+    })
+    .toStrictEqual({ solid: true, tinted: true, deeperEdge: true });
+});
+
+test("made taller, the dropzone keeps its icon and line together in its middle", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "tall");
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  const room = await zone.evaluate((element) => {
+    const outer = element.getBoundingClientRect();
+    // What is drawn, not the boxes round it, which a stretched row would fill: the icon at the
+    // top, the words of the last line at the bottom.
+    const icon = element.querySelector("svg")?.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(element.lastElementChild ?? element);
+    const top = icon?.top ?? outer.top;
+    const { bottom } = words.getBoundingClientRect();
+    return {
+      height: outer.height,
+      above: top - outer.top,
+      below: outer.bottom - bottom,
+    };
+  });
+  // As tall as the page asked (12rem), the room above its parts the room below them, within what
+  // a line's own leading under its last words leaves (stretched apart, they were 22px off).
+  expect(room.height).toBeGreaterThanOrEqual(191.5);
+  expect(Math.abs(room.above - room.below)).toBeLessThanOrEqual(3);
+});
