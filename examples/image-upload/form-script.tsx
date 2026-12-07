@@ -1,7 +1,9 @@
 // ImageUploads a spec sends (tests/file-upload.spec.ts): in a form that posts its files, one whose
-// picture goes with the form, one that saves its own (`onUpload`) under a name of its own, and one
-// in a Field out of use, so a spec can see what the form sends and how the well looks, before the
-// script runs and after. Large, as a form of its own on a page has them.
+// picture goes with the form, one that saves its own (`onUpload`) under a name of its own, one in a
+// Field out of use, one whose own name outranks its Field's, one whose save waits until it is
+// stopped, and one in a fieldset out of use, so a spec can see what the form sends, what a reset
+// does and how the well looks, before the script runs and after. Large, as a form of its own on a
+// page has them.
 "use client";
 
 import { Button } from "@grasp-os/ui/components/button";
@@ -16,8 +18,18 @@ const save = async () => {
   return undefined;
 };
 
+// A save still on its way: it ends only when it is stopped.
+const waits = async (_file: File, signal: AbortSignal) => {
+  const stopped = Promise.withResolvers<undefined>();
+  signal.addEventListener("abort", () => {
+    stopped.resolve(undefined);
+  });
+  return await stopped.promise;
+};
+
 const layout = stylex.create({
   form: { display: "grid", gap: space[6], width: "100%", maxWidth: 440 },
+  set: { display: "grid", gap: space[6], margin: 0, padding: 0, border: 0 },
 });
 
 export default function ImageUploadFormScript() {
@@ -40,6 +52,20 @@ export default function ImageUploadFormScript() {
         <FieldLabel>Badge</FieldLabel>
         <ImageUpload fallback="B" size="lg" />
       </Field>
+      <Field name="cover">
+        <FieldLabel>Cover</FieldLabel>
+        <ImageUpload fallback="C" size="lg" name="cover-file" />
+      </Field>
+      <Field name="banner">
+        <FieldLabel>Banner</FieldLabel>
+        <ImageUpload fallback="BN" size="lg" onUpload={waits} />
+      </Field>
+      <fieldset disabled {...stylex.props(layout.set)}>
+        <Field name="stamp">
+          <FieldLabel>Stamp</FieldLabel>
+          <ImageUpload fallback="S" size="lg" />
+        </Field>
+      </fieldset>
       <Button type="submit">Send</Button>
     </form>
   );
