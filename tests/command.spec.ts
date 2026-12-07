@@ -188,7 +188,7 @@ test("a picker-sized CommandDialog (lg) runs a command, wider and on the window'
 
 /** Where the palette and its search field stand, rounded to the pixel. */
 const placeOf = async (page: Page) => {
-  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const dialog = page.getByRole("dialog", { name: "Search actions" });
   const field = dialog.getByRole("combobox");
   const [panel, search] = await Promise.all([
     dialog.boundingBox(),
@@ -206,7 +206,7 @@ test("a picker-sized CommandDialog (lg) holds still, its search field too, for m
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openExample(page, "command", "script");
-  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const dialog = page.getByRole("dialog", { name: "Search actions" });
   const results = dialog.getByRole("option");
   await expect(results).toHaveCount(22);
   const many = await placeOf(page);
@@ -234,7 +234,7 @@ test("a picker-sized CommandDialog (lg) is a sheet on a phone, along the bottom 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openExample(page, "command", "script");
-  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const dialog = page.getByRole("dialog", { name: "Search actions" });
   const results = dialog.getByRole("option");
   await expect(results).toHaveCount(22);
   const all = await dialog.boundingBox();
@@ -255,9 +255,22 @@ test("a picker-sized CommandDialog (lg) in a short window still shows its search
 }) => {
   await page.setViewportSize({ width: 1280, height: 180 });
   await openExample(page, "command", "script");
-  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const dialog = page.getByRole("dialog", { name: "Search actions" });
   await expect(dialog.getByRole("combobox")).toBeInViewport();
   await expect(dialog.getByRole("option").first()).toBeInViewport();
+  // The list has room, and the first row fits inside it, not clipped away.
+  const fit = await dialog.getByRole("listbox").evaluate((list) => {
+    const room = list.getBoundingClientRect();
+    const row = list.querySelector("[role=option]")?.getBoundingClientRect();
+    return {
+      room: room.height > 0,
+      fits:
+        row !== undefined &&
+        row.top >= room.top - 0.5 &&
+        row.bottom <= room.bottom + 0.5,
+    };
+  });
+  expect(fit).toStrictEqual({ room: true, fits: true });
   const box = await dialog.boundingBox();
   // Within the window, a gutter clear of each edge.
   expect({

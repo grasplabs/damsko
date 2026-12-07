@@ -34,7 +34,7 @@ export default function CommandScript() {
   }, []);
   return (
     <CommandDialog
-      aria-label="Find an action"
+      aria-label="Search actions"
       size="lg"
       shortcut={null}
       trigger={null}
