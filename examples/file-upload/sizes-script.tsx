@@ -56,6 +56,7 @@ export default function FileUploadSizesScript() {
               variant={variant}
               multiple
               accept={[".pdf"]}
+              description="PDF only"
               style={way.own}
             />
           </section>
@@ -66,6 +67,7 @@ export default function FileUploadSizesScript() {
           variant="button"
           multiple
           accept={[".pdf"]}
+          description="PDF only"
           listContainer={listContainer}
         />
         <div ref={setListContainer} {...stylex.props(layout.list)} />

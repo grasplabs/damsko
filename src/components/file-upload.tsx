@@ -434,6 +434,8 @@ const styles = stylex.create({
     fontSize: font.textXs,
     lineHeight: font.textXsLine,
     color: colors.destructive,
+    // A file's name too long for its line still breaks, as FieldError's words do.
+    overflowWrap: "anywhere",
   },
 });
 
