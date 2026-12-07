@@ -125,10 +125,22 @@ export const nativeInputOf = ({
 });
 
 /**
+ * The files chosen in the browser's own input, copied, and the input emptied: a second mount
+ * (StrictMode's) finds nothing to take again.
+ */
+const takeFiles = (input: HTMLInputElement | null): File[] => {
+  const chosen = [...(input?.files ?? [])];
+  if (input !== null && chosen.length > 0) {
+    input.value = "";
+  }
+  return chosen;
+};
+
+/**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
  * the browser's own input, drawn only until then; files chosen in it move over to `files`, the live
- * File Input's controller. `takeFocus` gives focus to the control that takes its place, and runs
- * when the input had it.
+ * File Input's controller, once. `takeFocus` gives focus to the control that takes its place, and
+ * runs when the input had it.
  */
 export const useHandover = (
   native: RefObject<HTMLInputElement | null>,
@@ -137,17 +149,30 @@ export const useHandover = (
 ): boolean => {
   const [mounted, setMounted] = useState(false);
   const held = useRef(false);
+  // What was chosen before the script ran, taken out of the browser's own input as the page wakes.
+  const early = useRef<File[]>([]);
 
   useEffect(() => {
     const input = native.current;
     held.current = input !== null && input === document.activeElement;
-    const early = input?.files;
-    if (early && early.length > 0) {
-      files.addFiles(early);
+    const taken = takeFiles(input);
+    if (taken.length > 0) {
+      early.current = taken;
     }
     // oxlint-disable-next-line react/set-state-in-effect -- the browser's own input hands over only once the page runs its script
     setMounted(true);
-  }, [native, files]);
+  }, [native]);
+
+  // Added once the live control is there, after StrictMode's mount, unmount and mount, so what
+  // the upload does with them (a preview, a send) is not stopped by the unmount between.
+  useEffect(() => {
+    if (!mounted || early.current.length === 0) {
+      return;
+    }
+    const taken = early.current;
+    early.current = [];
+    files.addFiles(taken);
+  }, [mounted, files]);
 
   // As the input leaves, before the browser takes a key: none falls on the page in between.
   useLayoutEffect(() => {
