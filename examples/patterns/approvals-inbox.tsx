@@ -886,7 +886,9 @@ export default function ApprovalsInbox({
           <AlertDialogHeader>
             <AlertDialogTitle>{`${asking?.item.approveLabel ?? "Approve"}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${asking?.item.title}. ${asking?.item.agent} goes ahead at once, and this cannot be undone.`}
+              {/* Nothing asked yet, the closed panel holds no words; once asked, the last question's. */}
+              {asking !== null &&
+                `${asking.item.title}. ${asking.item.agent} goes ahead at once, and this cannot be undone.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

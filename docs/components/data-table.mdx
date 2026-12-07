@@ -31,6 +31,8 @@ The View menu hides columns (`columnVisibilityFeature`); each column's menu pins
 
 A bulk action's `severity` picks how it is confirmed: Archive (`undoable`) is undone from its toast; Delete (`grave`) asks first; a `moderate` one is held to confirm. A row opens to its summary (`rowExpandingFeature` with `renderDetailPanel`), and `filterable` narrows the rows by one condition. The toasts go to the page's one `<Toaster />` (the shared `toast`), so the page needs one at its root; a host that keeps its own queue passes it as `toaster`, as this example does.
 
+A row with nothing to do (`rowActions` gives none) has no menu at its end; its cell stays. A row's action with `confirm` asks first in the table's Alert dialog, as a grave bulk action does; a yes does it. When an action takes away what asked for it (a row's menu, the bar's button, the bar itself), focus goes to the row's own link or selection box, else the row now in its place or the one before, else the head's selection box, the table's box while it scrolls, or the table's first other control (its search, its filter, a column's sort). The bar gives focus on only when focus was in it as it left. An action done at once that gives focus to something of its own keeps it there. An action asked first cannot: the page is held behind the Alert dialog from the first paint after it opens until the action has run, so its own `focus()` does nothing, and focus goes back to what asked, or by the rule above when the yes took that away. Ask about a row's action through `confirm`, not in a dialog of the page's own: there the table cannot place focus once the row is gone, and it falls to the page. A page that takes rows away later, after a server answers, moves focus itself.
+
 <Stage path="data-table/rows" label="Acting on rows" />
 
 ## A row that opens a page
@@ -409,6 +411,11 @@ Hover and keyboard focus are forced from the parts' own CSS; the rest are props.
   source="src/components/data-table/data-table.tsx"
   type="DataTableRowAction"
   label="DataTableRowAction"
+/>
+<Props
+  source="src/components/data-table/data-table.tsx"
+  type="DataTableConfirm"
+  label="DataTableConfirm"
 />
 <Props
   source="src/components/data-table/data-table.tsx"
