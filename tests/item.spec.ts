@@ -754,7 +754,7 @@ test("a toggle row that is on is named by its title and its own status word, pre
     - list:
       - listitem: /^Add your company's name ?, done/
       - listitem: /^Connect a bank account ?, done/
-      - listitem: /^Invite your team(?!, done)/
+      - listitem: /^Invite your team(?! ?, done)/
   `);
 });
 

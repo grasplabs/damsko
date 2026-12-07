@@ -1197,8 +1197,9 @@ const Parts = ({
   const { states } = useI18n().item;
   // The row's own word is said always; the provider's only where no pressed state says it.
   const generic = toggles || status === undefined ? undefined : states[status];
-  const said =
-    status === undefined || isBlank(statusText) ? generic : statusText;
+  // Words of only spaces are none: they would leave a bare comma after the title.
+  const own = statusText?.trim() ?? "";
+  const said = status === undefined || own === "" ? generic : own;
   return (
     <RowSize value={size}>
       <RowLoading value={loading}>
