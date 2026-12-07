@@ -11,7 +11,7 @@ description: An area in a form where you drop or choose files, then see them lis
 
 ## Basic usage
 
-Given `onUpload`, each file is sent as it arrives and shows how far it is; a failed one has Try again. What it takes (`accept`, `maxFileSize`, `maxFiles`) is checked as each file arrives, and one it refuses is named with the reason, under the dropzone and to a screen reader. `description` says what it takes, in words, under the dropzone; without it, the kinds of file and the largest size are said in the I18nProvider's words (`fileUpload.limits`). A reset of its form puts it back as it came: its files go and a send on its way stops (with `value` the files are the page's, and the reset leaves them), and its refusals go too.
+Given `onUpload`, each file is sent as it arrives and shows how far it is; a failed one has Try again. What it takes (`accept`, `maxFileSize`, `maxFiles`) is checked as each file arrives, and one it refuses is named with the reason, under the dropzone and to a screen reader. `description` says what it takes, in words, under the dropzone; without it, the kinds of file and the largest size are said in the I18nProvider's words (`fileUpload.limits`). A reset of its form puts it back as it came: its files go and a send on its way stops (with `value` the list stays as the page keeps it, but the browser empties the form's file input, so the form sends none of those files until the list changes), and its refusals go too.
 
 <Stage path="file-upload/basic" label="Basic usage" />
 

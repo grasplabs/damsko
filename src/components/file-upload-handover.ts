@@ -147,6 +147,7 @@ export const useHandover = (
   // on carrying it with the form until the live control takes its place. A second mount
   // (StrictMode's) copies the same files again.
   const early = useRef<File[]>([]);
+  const focusLive = useEffectEvent(takeFocus);
 
   useEffect(() => {
     const input = native.current;
@@ -169,9 +170,9 @@ export const useHandover = (
     }
     if (held.current) {
       held.current = false;
-      takeFocus();
+      focusLive();
     }
-  }, [mounted, files, takeFocus]);
+  }, [mounted, files]);
 
   return mounted;
 };
@@ -187,6 +188,10 @@ export const useFormReset = (
 ) => {
   const onReset = useEffectEvent(run);
   useEffect(() => {
+    // The resets heard this turn, answered once a moment later: once if any of them went ahead,
+    // and not at all once the upload has left the page.
+    let resets: Event[] = [];
+    let pending: ReturnType<typeof setTimeout> | undefined;
     const heard = (event: Event) => {
       if (
         event.target === null ||
@@ -194,14 +199,22 @@ export const useFormReset = (
       ) {
         return;
       }
-      setTimeout(() => {
-        if (!event.defaultPrevented) {
+      resets.push(event);
+      if (pending !== undefined) {
+        return;
+      }
+      pending = setTimeout(() => {
+        const went = resets.some((each) => !each.defaultPrevented);
+        resets = [];
+        pending = undefined;
+        if (went) {
           onReset();
         }
       }, 0);
     };
     document.addEventListener("reset", heard, true);
     return () => {
+      clearTimeout(pending);
       document.removeEventListener("reset", heard, true);
     };
   }, [inside]);

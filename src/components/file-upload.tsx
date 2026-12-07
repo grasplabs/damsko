@@ -775,9 +775,11 @@ export const FileUpload = ({
   const mounted = useHandover(native, files, () => {
     files.focus();
   });
-  // Its form put back: its refusals go, though no file was taken to put back.
+  // Its form put back: its refusals go, and what was said of them, though no file was taken to put
+  // back; the same refusal again is said again.
   useFormReset(root, () => {
     setErrors([]);
+    setSaid("");
   });
   const descriptionId = useId();
   // The name it is sent under, its own or its Field's; and, until the script runs, the Field's

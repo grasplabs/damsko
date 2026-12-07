@@ -123,6 +123,16 @@ const reset = async (page: Element) => {
   await aMoment();
 };
 
+/** Takes the well's picture off with its Remove button. */
+const remove = async (page: Element) => {
+  await act(async () => {
+    page
+      .querySelector<HTMLButtonElement>("[data-slot=image-upload-remove]")
+      ?.click();
+    await Promise.resolve();
+  });
+};
+
 const shownIn = (page: Element) =>
   page.querySelector("[data-slot=image-upload] img")?.getAttribute("src") ??
   null;
@@ -368,12 +378,7 @@ describe("a form reset round an image upload", () => {
       </form>
     );
     expect(shownIn(page)).toBe(FIRST);
-    await act(async () => {
-      page
-        .querySelector<HTMLButtonElement>("[data-slot=image-upload-remove]")
-        ?.click();
-      await Promise.resolve();
-    });
+    await remove(page);
     expect(shownIn(page)).toBeNull();
     await reset(page);
     expect(shownIn(page)).toBe(FIRST);
@@ -391,6 +396,81 @@ describe("a form reset round an image upload", () => {
     expect(page.querySelector("[data-slot=image-upload-error]")).not.toBeNull();
     await reset(page);
     expect(page.querySelector("[data-slot=image-upload-error]")).toBeNull();
+  });
+
+  test("kept by the page with no first picture of its own, the form still sends the picture shown", async () => {
+    const changed = vi.fn<(value: string | null) => void>();
+    const page = await draw(<Kept changed={changed} />);
+    await pick(page, [picture("face.png")]);
+    await settle(() => {
+      expect(changed).toHaveBeenCalledOnce();
+    });
+    await reset(page);
+    const form = page.querySelector("form");
+    expect(
+      form === null
+        ? []
+        : new FormData(form)
+            .getAll("picture")
+            .map((part) => (part instanceof File ? part.name : part))
+    ).toStrictEqual(["face.png"]);
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  test("taken off the page right after a reset, it tells its page nothing more", async () => {
+    const changed = vi.fn<(value: string | null) => void>();
+    const page = await draw(
+      <form>
+        <ImageUpload
+          fallback="LV"
+          name="picture"
+          defaultValue={FIRST}
+          onValueChange={changed}
+        />
+      </form>
+    );
+    await remove(page);
+    expect(changed).toHaveBeenCalledOnce();
+    act(() => {
+      page.querySelector("form")?.reset();
+      roots.pop()?.unmount();
+    });
+    await aMoment();
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  test("two resets in one turn tell its page once, and a stopped one does not undo the other", async () => {
+    const changed = vi.fn<(value: string | null) => void>();
+    const page = await draw(
+      <form>
+        <ImageUpload
+          fallback="LV"
+          name="picture"
+          defaultValue={FIRST}
+          onValueChange={changed}
+        />
+      </form>
+    );
+    await remove(page);
+    const form = page.querySelector("form");
+    act(() => {
+      form?.reset();
+      form?.addEventListener(
+        "reset",
+        (event) => {
+          event.preventDefault();
+        },
+        { once: true }
+      );
+      form?.reset();
+      form?.reset();
+    });
+    await aMoment();
+    expect(changed.mock.calls.map(([value]) => value)).toStrictEqual([
+      null,
+      FIRST,
+    ]);
+    expect(shownIn(page)).toBe(FIRST);
   });
 
   test.each([
@@ -454,7 +534,14 @@ describe("a form reset round a file upload", () => {
     );
     await pick(page, [picture("large.png")]);
     expect(page.querySelector("[data-slot=file-upload-errors]")).not.toBeNull();
+    expect(
+      page.querySelector("[data-slot=file-upload-live-region]")?.textContent
+    ).not.toBe("");
     await reset(page);
     expect(page.querySelector("[data-slot=file-upload-errors]")).toBeNull();
+    // Said no more, so the same refusal again is heard again.
+    expect(
+      page.querySelector("[data-slot=file-upload-live-region]")?.textContent
+    ).toBe("");
   });
 });

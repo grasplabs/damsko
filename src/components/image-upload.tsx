@@ -470,8 +470,17 @@ const usePicture = (
   // The picture last picked: a preview read after another was picked, after remove, or after the
   // well unmounts, is dropped.
   const picked = useRef(0);
+  // The file behind the picture last kept: a reset that leaves the page's picture puts it back in
+  // the form, so what the form sends stays what the well shows.
+  const keptFile = useRef<{ url: string | null; file: File | null }>({
+    url: null,
+    file: null,
+  });
+  const isKept = (file: File) =>
+    keptFile.current.file === file && keptFile.current.url === kept;
 
   const commit = (next: string | null, file: File | null) => {
+    keptFile.current = { url: next, file };
     if (value === undefined) {
       setOwn(next);
     }
@@ -545,8 +554,9 @@ const usePicture = (
   // Its form put back as it came: a preview being read is dropped, a save on its way stopped, and
   // what was said goes. A picture not yet saved leaves the well. Without `onUpload` the well holds
   // its first picture again (`defaultValue`, else none), as the form's own input does; one the page
-  // keeps (`value`) with no `defaultValue` is the page's to put back, as UI SDK's controls leave it.
-  const reset = () => {
+  // keeps (`value`) with no `defaultValue` is the page's to put back, as UI SDK's controls leave it:
+  // its file, which the form's reset emptied, is given back to go in the form again.
+  const reset = (): File | null => {
     picked.current += 1;
     running.current?.abort();
     running.current = null;
@@ -554,9 +564,16 @@ const usePicture = (
     setSaid("");
     const pagesOwn = value !== undefined && defaultValue === undefined;
     const first = defaultValue ?? null;
-    if (!onUpload && !pagesOwn && kept !== first) {
+    if (onUpload) {
+      return null;
+    }
+    if (pagesOwn) {
+      return keptFile.current.url === kept ? keptFile.current.file : null;
+    }
+    if (kept !== first) {
       commit(first, null);
     }
+    return null;
   };
 
   useEffect(
@@ -579,7 +596,7 @@ const usePicture = (
         }
       : undefined;
 
-  return { kept, pending, said, setSaid, pick, remove, retry, reset };
+  return { kept, pending, said, setSaid, pick, remove, retry, reset, isKept };
 };
 
 /** What the tooltip says: how to change it and its limits, or that the save failed. */
@@ -757,7 +774,7 @@ export const ImageUpload = ({
   ...picture
 }: ImageUploadProps) => {
   const words = useI18n().imageUpload;
-  const { kept, pending, said, setSaid, pick, remove, retry, reset } =
+  const { kept, pending, said, setSaid, pick, remove, retry, reset, isKept } =
     usePicture(picture, words);
   const [error, setError] = useState("");
   // oxlint-disable-next-line react/hook-use-state -- a controller made once, never replaced
@@ -788,12 +805,16 @@ export const ImageUpload = ({
   // nothing to put back.
   useFormReset(root, () => {
     setError("");
-    reset();
+    const back = reset();
+    if (back !== null) {
+      files.addFiles([back]);
+    }
   });
 
   const change = (next: File[], details: FileInputValueChangeDetails) => {
     const file = details.added[0] ?? next[0];
-    if (file === undefined) {
+    // The kept picture's own file, given back after a reset: nothing new to read.
+    if (file === undefined || isKept(file)) {
       return;
     }
     setError("");
