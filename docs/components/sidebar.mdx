@@ -236,7 +236,7 @@ Use a level for a different area with its own navigation; the pages within one p
       group: "Phone",
       key: "Under 1024px",
       value:
-        "A Sheet from its side: Tab stays inside, Escape, the shade or Cmd+B (Ctrl+B) closes it, and focus goes back to the trigger.",
+        "A Sheet from its side: Tab stays inside, Escape, the shade or Cmd+B (Ctrl+B) closes it, and focus goes back to the trigger. The window widened past 1024px closes it (`onOpenMobileChange(false)`), so it never opens again by itself when the window narrows; turned within the narrow width it stays open.",
     },
     {
       group: "Levels",

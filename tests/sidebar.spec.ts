@@ -179,6 +179,30 @@ test("on a phone the page can keep the sheet's state, the one copy: the trigger,
   await expect(sheet).toBeVisible();
 });
 
+// The sheet kept by the sidebar itself, and by the page (`openMobile`, `onOpenMobileChange`).
+for (const example of ["basic", "from-the-page"]) {
+  test(`${example}: on a phone the sheet left open as the window widens is closed when it narrows again, and the page behind takes the press; turned, still narrow, it stays open`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openExample(page, "sidebar", example);
+    const trigger = triggerOf(page);
+    const sheet = page.getByRole("dialog", { name: "Sidebar" });
+    await trigger.click();
+    await expect(sheet).toBeVisible();
+    await page.setViewportSize({ width: 800, height: 390 });
+    await expect(sheet).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(sidebarOf(page)).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(sheet).toBeHidden();
+    await trigger.click();
+    await expect(sheet).toBeVisible();
+  });
+}
+
 test("folded to its icons, every place keeps its name and shows it in a tooltip", async ({
   page,
 }) => {
