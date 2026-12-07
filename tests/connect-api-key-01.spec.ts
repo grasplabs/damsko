@@ -142,7 +142,21 @@ test("a refused key: the reason under the field, the key cleared and focused; pu
   ).toBeVisible();
   await expect(key).toHaveValue("");
   await expect(key).toBeFocused();
-  // Retry: the right key connects, and the card says so with the key's last four.
+  // The field says it is wrong, to a screen reader and in its look: the destructive edge.
+  await expect(key).toHaveAttribute("aria-invalid", "true");
+  const edge = await key
+    .locator("xpath=ancestor::*[@data-slot='input-group'][1]")
+    .evaluate((group) => {
+      const probe = document.createElement("div");
+      probe.style.color = "var(--damsko-destructive)";
+      document.body.append(probe);
+      const red = getComputedStyle(probe).color;
+      probe.remove();
+      const style = getComputedStyle(group);
+      return `${style.boxShadow} ${style.borderColor}`.includes(red);
+    });
+  expect(edge).toBe(true);
+  // Retry: the right key connects, and the block says so with the key's last four.
   await key.fill("sk-ant-api03-abcdefghijk9c1e");
   await expect(
     page.getByRole("button", { name: "Connect", exact: true })

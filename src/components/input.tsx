@@ -54,7 +54,13 @@ import {
   size as sizes,
   space,
 } from "../lib/tokens.stylex";
-import { assignRef, className, isInvalid, warnUnnamed } from "../lib/utils";
+import {
+  assignRef,
+  className,
+  isBlank,
+  isInvalid,
+  warnUnnamed,
+} from "../lib/utils";
 import type { LayoutStyle } from "../lib/utils";
 import { iconVars } from "../lib/vars.stylex";
 import { InputGroup, InputGroupButton, InputGroupInput } from "./input-group";
@@ -146,6 +152,8 @@ const TYPING = media.maxSmOrCoarse;
 const KEYBOARD = ":focus-visible:not([data-focus-pointer])";
 
 const styles = stylex.create({
+  // A saved secret's or one with an action: the box round its group, where its layout goes.
+  secretBox: { display: "grid", minWidth: 0 },
   // An icon at the start: it stands over the input, in muted, and lets presses through to it.
   icon: {
     [iconVars.size]: sizes.iconSm,
@@ -463,10 +471,13 @@ export const PasswordInput = ({
 
 // ---- SecretInput -----------------------------------------------------------------------------------
 
-/** Every prop a SecretInput takes: an Input's, but never its type, its secret or its autoComplete. */
+/**
+ * Every prop a SecretInput takes: an Input's, but never its type, its secret or its autoComplete,
+ * nor `mono` or `icon`: a masked key shows dots, in no face, and its label says what goes in.
+ */
 export type SecretInputProps = Omit<
   InputProps,
-  "type" | "secret" | "autoComplete"
+  "type" | "secret" | "autoComplete" | "mono" | "icon"
 > & {
   /**
    * The last characters of the key already saved ("9c1e"): the field then shows only them, read
@@ -493,13 +504,18 @@ const unmanaged = {
 
 /** Pastes the clipboard's words whole, the spaces and line breaks round them taken off. */
 const pasteTrimmed = (event: ClipboardEvent<HTMLInputElement>) => {
+  const field = event.currentTarget;
+  // A field that can't be changed now (read only while its form is sent, or out of use) takes
+  // nothing from a paste.
+  if (field.readOnly || field.disabled) {
+    return;
+  }
   const pasted = event.clipboardData.getData("text");
   const trimmed = pasted.trim();
   if (trimmed === pasted) {
     return;
   }
   event.preventDefault();
-  const field = event.currentTarget;
   const start = field.selectionStart ?? field.value.length;
   const end = field.selectionEnd ?? field.value.length;
   field.setRangeText(trimmed, start, end, "end");
@@ -529,44 +545,55 @@ export const SecretInput = ({
       element.focus();
     }
   };
+  // Saved, or with an action at its end, the field stands in a group whose edge holds a button:
+  // the same SecretInput, at its size, found by its slot as the plain field is.
   if (maskedValue !== undefined && maskedValue !== "") {
     return (
-      <InputGroup style={rest.style}>
-        <InputGroupInput
-          readOnly
-          dir="ltr"
-          value={`…${maskedValue}`}
-          aria-label={rest["aria-label"]}
-        />
-        <InputGroupButton
-          onClick={() => {
-            replaced.current = true;
-            onReplace?.();
-          }}
-        >
-          {words.replace}
-        </InputGroupButton>
-      </InputGroup>
+      <div
+        data-slot="secret-input"
+        {...stylex.props(styles.secretBox, rest.style)}
+      >
+        <InputGroup size={rest.size}>
+          <InputGroupInput
+            readOnly
+            dir="ltr"
+            value={`…${maskedValue}`}
+            aria-label={rest["aria-label"]}
+          />
+          <InputGroupButton
+            onClick={() => {
+              replaced.current = true;
+              onReplace?.();
+            }}
+          >
+            {words.replace}
+          </InputGroupButton>
+        </InputGroup>
+      </div>
     );
   }
-  // With an action at its end: the same field, inside a group whose edge holds the action.
-  if (children !== undefined && children !== null) {
-    const { style: _style, size: _size, ...field } = rest;
+  if (!isBlank(children)) {
+    const { style: _style, size, ...field } = rest;
     return (
-      <InputGroup style={rest.style}>
-        <InputGroupInput
-          {...field}
-          {...unmanaged}
-          ref={attach}
-          dir="ltr"
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          data-agent-secret=""
-          onPaste={pasteTrimmed}
-        />
-        {children}
-      </InputGroup>
+      <div
+        data-slot="secret-input"
+        {...stylex.props(styles.secretBox, rest.style)}
+      >
+        <InputGroup size={size}>
+          <InputGroupInput
+            {...field}
+            {...unmanaged}
+            ref={attach}
+            dir="ltr"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            data-agent-secret=""
+            onPaste={pasteTrimmed}
+          />
+          {children}
+        </InputGroup>
+      </div>
     );
   }
   // A key reads left to right in every language: the field does too, in a right-to-left page.

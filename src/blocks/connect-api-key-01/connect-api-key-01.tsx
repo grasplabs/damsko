@@ -189,7 +189,9 @@ export interface ConnectApiKeyProps {
   /**
    * Where a refused key's reason goes, for a page that says every error in one place of its own (a
    * bar at its top): given, the reason goes here and nothing stands under the key, which is still
-   * cleared. Left out, the reason stands under the key.
+   * cleared. The block then says only Not connected itself: the page's place for errors says the
+   * reason, so make it a live region (an Alert), and clear it yourself on the next attempt or when
+   * another provider is chosen. Left out, the reason stands under the key.
    */
   onRefused?: (reason: string) => void;
   /** Disconnects the connected provider, once asked and answered. Return a Promise to wait on it. */
@@ -362,7 +364,10 @@ const ConnectForm = ({
           </Field>
         )}
         {/* Invalid only when refused: left out otherwise, so the browser's own check still says a missing key. */}
-        <Field name="key" {...(refused === null ? {} : { invalid: true })}>
+        <Field
+          name="key"
+          {...(refused === null ? {} : { "data-invalid": true })}
+        >
           <FieldLabel>{words.key}</FieldLabel>
           <SecretInput
             required
@@ -488,7 +493,7 @@ const Connected = ({
   );
 };
 
-/** Connect a service by its key, in one card: the tiles, the form, the connected row. */
+/** Connect a service by its key, in one place: the tiles, the form, the connected row. */
 export const ConnectApiKey = ({
   "aria-label": listLabel,
   description,

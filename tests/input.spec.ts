@@ -227,6 +227,48 @@ test("a secret with an action at its end is the same secret: masked, unmanaged, 
   await expect(page.getByText("Connected, …9c1e")).toBeVisible();
 });
 
+test("a secret with an action at its end stands at its size, Input's heights", async ({
+  page,
+}) => {
+  await openExample(page, "input", "secret-script");
+  const heights = await Promise.all(
+    ["sm", "default", "lg"].map(async (size) => {
+      const group = page
+        .getByLabel(`Key, ${size}`, { exact: true })
+        .locator("xpath=ancestor::*[@data-slot='input-group'][1]");
+      const box = await group.boundingBox();
+      return Math.round(box?.height ?? 0);
+    })
+  );
+  expect(heights).toStrictEqual([32, 36, 44]);
+});
+
+test("a secret whose action is left out by a condition is the plain field, found by the same slot", async ({
+  page,
+}) => {
+  await openExample(page, "input", "secret-script");
+  const key = page.getByLabel("Key, no action", { exact: true });
+  await expect(
+    key.locator("xpath=ancestor::*[@data-slot='input-group']")
+  ).toHaveCount(0);
+  await expect(
+    key.locator("xpath=ancestor::*[@data-slot='secret-input']")
+  ).toHaveCount(1);
+  await expect(
+    page
+      .getByLabel("Key, sm", { exact: true })
+      .locator("xpath=ancestor::*[@data-slot='secret-input']")
+  ).toHaveCount(1);
+});
+
+test("a paste leaves a read-only secret as it is", async ({ page }) => {
+  await openExample(page, "input", "secret-script");
+  const key = page.getByLabel("Key, read only", { exact: true });
+  await key.focus();
+  await pasteInto(key, "  sk-ant-new\n");
+  await expect(key).toHaveValue("sk-ant-kept");
+});
+
 test("a saved secret shows only its last four, and Replace empties the field for a new one", async ({
   page,
 }) => {
