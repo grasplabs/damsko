@@ -118,7 +118,7 @@ Each says so in words, in the rows' place: `emptyState`, `loading` and `error`. 
 
 ## Actions for some rows
 
-`rowActions` gives each row what can be done to it. A row with nothing to do (`[]`) has no menu at its end: its cell stays, empty, so the columns and the row's height hold. After an action, focus goes back to the row's menu; when the action took the menu or the row away, to the nearest row that can take it (its link or its menu), and with none left, to the table itself.
+`rowActions` gives each row what can be done to it. A row with nothing to do (`[]`) has no menu at its end: its cell stays, empty, so the columns and the row's height hold. After an action, focus goes back to the row's menu; when the action took the menu or the row away, to the nearest row that can take it (its link, its menu or its checkbox), and with none left, to the head's checkbox while it is in use, else to the table itself, which shows its box's ring.
 
 <Stage path="data-table/some-actions" label="Actions for some rows" />
 
