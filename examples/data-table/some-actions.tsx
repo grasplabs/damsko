@@ -7,9 +7,10 @@ import { reports } from "./reports";
 
 const mine = "Amara Okafor";
 
-// Row actions for some rows only: a report can be renamed or archived by its owner, so the rows of
-// another owner's reports have nothing to open at their end, their cell left empty. Each row opens
-// its report. Archive takes the report off the list, and focus goes on to the next report.
+// Row actions for some rows only: a report can be renamed, handed over or archived by its owner, so
+// the rows of another owner's reports have nothing to open at their end, their cell left empty.
+// Each row opens its report. Handed over, a report keeps its row with nothing left to do, and focus
+// stays on it; archived, it leaves the list, and focus goes on to the next report.
 export default function DataTableSomeActions() {
   const [rows, setRows] = useState(reports.slice(0, 4));
   return (
@@ -27,6 +28,18 @@ export default function DataTableSomeActions() {
         report.owner === mine
           ? [
               { label: "Rename", onSelect: () => undefined },
+              {
+                label: "Hand over to Jonas Weber",
+                onSelect: () => {
+                  setRows((all) =>
+                    all.map((each) =>
+                      each.id === report.id
+                        ? { ...each, owner: "Jonas Weber" }
+                        : each
+                    )
+                  );
+                },
+              },
               {
                 label: "Archive",
                 onSelect: () => {

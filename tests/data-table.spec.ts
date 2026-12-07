@@ -695,6 +695,26 @@ test("a row with nothing to do has no menu at its end, its cell kept, and the ro
   }
 });
 
+test("an action that leaves its row nothing to do gives focus to that row, not the next", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "some-actions");
+  const table = page.getByRole("table", { name: "Reports" });
+  await table
+    .getByRole("button", { name: "Actions for Quarterly summary" })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Hand over to Jonas Weber" })
+    .click();
+  await expect(
+    table.getByRole("button", { name: /^Actions for/u })
+  ).toHaveCount(0);
+  // The row stays, its menu gone: its own link takes focus.
+  await expect(
+    table.getByRole("link", { name: "Quarterly summary" })
+  ).toBeFocused();
+});
+
 test("an action that takes its row away gives focus to the next row, though that row has no menu", async ({
   page,
 }) => {
