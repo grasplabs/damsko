@@ -173,7 +173,7 @@ A Button (or HoldButton) placed directly in the footer that names no size is sma
       group: "Input",
       key: "Closing",
       value:
-        "An action, the close button, Escape or a press on the shade. Focus returns to the trigger.",
+        "An action, the close button, Escape or a press on the shade. Focus returns to the trigger, or to what opened it by `open`; when that was taken away, to its neighbour. Content drawn only while open (`{asking && …}` round the content, or round the whole dialog) cannot fall back to a neighbour when the answer replaces the opener's container, as an emptied list's empty state does, and focus falls to the page: keep the content under `open`, or name the place with `finalFocus` on DialogContent.",
     },
     {
       group: "Input",

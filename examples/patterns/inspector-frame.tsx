@@ -474,33 +474,31 @@ export const InspectorDialog = ({
       }
     }}
   >
-    {open && (
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description !== undefined && (
-            <DialogDescription>{description}</DialogDescription>
-          )}
-        </DialogHeader>
-        <DialogBody>{children}</DialogBody>
-        <DialogFooter>
-          {actions === undefined ? (
-            <DialogClose>Done</DialogClose>
-          ) : (
-            <>
-              {cancel && <DialogClose>Cancel</DialogClose>}
-              {actions.map((action) => (
-                <DialogAnswer
-                  key={action.label}
-                  action={action}
-                  onDone={onClose}
-                />
-              ))}
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    )}
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        {description !== undefined && (
+          <DialogDescription>{description}</DialogDescription>
+        )}
+      </DialogHeader>
+      <DialogBody>{children}</DialogBody>
+      <DialogFooter>
+        {actions === undefined ? (
+          <DialogClose>Done</DialogClose>
+        ) : (
+          <>
+            {cancel && <DialogClose>Cancel</DialogClose>}
+            {actions.map((action) => (
+              <DialogAnswer
+                key={action.label}
+                action={action}
+                onDone={onClose}
+              />
+            ))}
+          </>
+        )}
+      </DialogFooter>
+    </DialogContent>
   </Dialog>
 );
 

@@ -1600,7 +1600,7 @@
       "name": "hooks",
       "type": "registry:hook",
       "title": "Hooks",
-      "description": "The hooks the components share: an action's states, copying, a long run, focus going back, and which edges of a scroller have more beyond them.",
+      "description": "The hooks the components share: an action's states, copying, a long run, and which edges of a scroller have more beyond them.",
       "registryDependencies": [
         "@damsko/lib"
       ],

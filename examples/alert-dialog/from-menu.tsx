@@ -20,7 +20,7 @@ import {
 import { useState } from "react";
 
 // For the spec only (tests/alert-dialog.spec.ts), at /examples/alert-dialog/from-menu; not on the
-// page. A menu's Delete item asks first, by `open`, drawn only while it asks: the menu closes
+// page. A menu's Delete item asks first, by `open`, its panel drawn under `open`: the menu closes
 // first and its item leaves the page, so when the question closes, focus must go back to the
 // menu's button.
 export default function AlertDialogFromMenu() {
@@ -43,22 +43,20 @@ export default function AlertDialogFromMenu() {
         </DropdownMenuContent>
       </DropdownMenu>
       <AlertDialog open={asking} onOpenChange={setAsking}>
-        {asking && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete the report?</AlertDialogTitle>
-              <AlertDialogDescription>
-                It goes for everyone on the team.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep it</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" value="confirm">
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the report?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It goes for everyone on the team.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" value="confirm">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
       </AlertDialog>
     </>
   );

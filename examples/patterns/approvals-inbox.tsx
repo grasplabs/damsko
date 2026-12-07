@@ -479,10 +479,13 @@ export default function ApprovalsInbox({
   const [loaded, setLoaded] = useState(state === "failed");
   const [failed, setFailed] = useState(state === "failed");
   const [toast] = useState(() => createToaster());
+  // What a grave yes asks stays after the answer, so the closing panel keeps its words;
+  // `askingOpen` says whether it is asked now.
   const [asking, setAsking] = useState<{
     item: ApprovalItem;
     answer: (yes: boolean) => void;
   } | null>(null);
+  const [askingOpen, setAskingOpen] = useState(false);
   const [wide, setWide] = useState(true);
   const screen = useRef<HTMLDivElement>(null);
   // The row's Open button that opened the request shown: focus goes back to it when it closes.
@@ -644,6 +647,7 @@ export default function ApprovalsInbox({
           ? document.activeElement
           : null;
       setAsking({ item, answer });
+      setAskingOpen(true);
     });
 
   const request =
@@ -849,13 +853,13 @@ export default function ApprovalsInbox({
         </Sheet>
       )}
       <AlertDialog
-        open={asking !== null}
+        open={askingOpen}
         onOpenChange={(next, details) => {
           if (next || !asking) {
             return;
           }
           asking.answer(details.returnValue === "confirm");
-          setAsking(null);
+          setAskingOpen(false);
           // Once the dialog has let go of focus: back to where it was asked from, if that is still there.
           requestAnimationFrame(() => {
             if (asker.current?.isConnected === true) {
@@ -864,22 +868,20 @@ export default function ApprovalsInbox({
           });
         }}
       >
-        {asking && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{`${asking.item.approveLabel ?? "Approve"}?`}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {`${asking.item.title}. ${asking.item.agent} goes ahead at once, and this cannot be undone.`}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Not yet</AlertDialogCancel>
-              <AlertDialogAction value="confirm">
-                {asking.item.approveLabel ?? "Approve"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`${asking?.item.approveLabel ?? "Approve"}?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`${asking?.item.title}. ${asking?.item.agent} goes ahead at once, and this cannot be undone.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not yet</AlertDialogCancel>
+            <AlertDialogAction value="confirm">
+              {asking?.item.approveLabel ?? "Approve"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
       </AlertDialog>
       <Toaster toaster={toast} />
     </div>

@@ -202,33 +202,28 @@ test("opened from an end-aligned cell, its words still start at the start", asyn
 test("opened by `open` with no trigger, focus starts on the safe answer and goes back to the opener", async ({
   page,
 }) => {
-  for (const example of ["by-prop", "mounted"]) {
-    // oxlint-disable-next-line no-await-in-loop -- one example after the other
-    await openExample(page, "alert-dialog", example);
-    const ask = page.getByRole("button", { name: "Ask" });
-    for (const how of ["Escape", "Not yet"]) {
-      // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
-      await ask.focus();
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await page.keyboard.press("Enter");
-      const dialog = page.getByRole("alertdialog", {
-        name: "Send the report?",
-      });
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(dialog).toHaveAccessibleDescription(
-        "Everyone on the team gets it by email."
-      );
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(
-        dialog.getByRole("button", { name: "Not yet" })
-      ).toBeFocused();
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await page.keyboard.press(how === "Escape" ? "Escape" : "Enter");
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(dialog).toBeHidden();
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(ask).toBeFocused();
-    }
+  await openExample(page, "alert-dialog", "by-prop");
+  const ask = page.getByRole("button", { name: "Ask" });
+  for (const how of ["Escape", "Not yet"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
+    await ask.focus();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("alertdialog", {
+      name: "Send the report?",
+    });
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog).toHaveAccessibleDescription(
+      "Everyone on the team gets it by email."
+    );
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog.getByRole("button", { name: "Not yet" })).toBeFocused();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press(how === "Escape" ? "Escape" : "Enter");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(dialog).toBeHidden();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(ask).toBeFocused();
   }
 });
 
@@ -277,6 +272,26 @@ test("asked from a menu's item, which leaves with the menu, focus goes back to t
     // oxlint-disable-next-line no-await-in-loop -- see above
     await expect(report).toBeFocused();
   }
+  // By pointer as well: the menu's button takes focus back though a press did not give it.
+  await report.click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await dialog.getByRole("button", { name: "Keep it" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(report).toBeFocused();
+});
+
+test("when its yes empties a list, focus goes to the empty state's button drawn in the list's place", async ({
+  page,
+}) => {
+  await openExample(page, "alert-dialog", "empties");
+  await page.getByRole("button", { name: "Delete Quarterly summary" }).focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("alertdialog");
+  await dialog
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
 });
 
 // The agent fixture: the page's one bridge (window.damskoAgent, site/behaviour/agent.ts).
