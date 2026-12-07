@@ -261,26 +261,61 @@ test("a file's row wears the mark of its kind", async ({ page }) => {
   expect(await markOf("contract.pdf")).not.toBe(await markOf("scan.png"));
 });
 
-test("in a Field, Choose files is named by the field's label and described by its words, its limits and its error", async ({
-  page,
-}) => {
-  await openExample(page, "file-upload", "field-script");
-  const contracts = page.getByRole("button", {
-    name: "Contracts Choose files",
+/** The uploads in Fields of the field-script example: each form, with an error and without. */
+const inFields = [
+  { label: "Contracts", error: true },
+  { label: "Photos", error: false },
+  { label: "Invoices", error: true },
+  { label: "Receipts", error: false },
+];
+
+/** What the control in a Field is described by: its limits, the field's words, then its error. */
+const describedAs = (error: boolean) =>
+  `PDF, up to 10 MB each Signed copies only.${error ? " Add the signed copy." : ""}`;
+
+for (const { label, error } of inFields) {
+  test(`in a Field (${label}), Choose files is named by the field's label and described by its limits, its words${error ? " and its error" : ""}; the label opens the picker`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "field-script");
+    const control = page.getByRole("button", {
+      name: `${label} Choose files`,
+      exact: true,
+    });
+    await expect(control).toHaveAccessibleName(`${label} Choose files`);
+    await expect(control).toHaveAccessibleDescription(describedAs(error));
+    await (error
+      ? expect(control).toHaveAttribute("aria-invalid", "true")
+      : expect(control).not.toHaveAttribute("aria-invalid"));
+    const chooser = await pickerFrom(page, async () => {
+      await page.getByText(label, { exact: true }).click();
+    });
+    expect(chooser.isMultiple()).toBe(true);
   });
-  // What it takes first, then the field's own words and its error.
-  await expect(contracts).toHaveAccessibleDescription(
-    "PDF, up to 10 MB each Signed copies only. Add the signed contract."
-  );
-  await expect(contracts).toHaveAttribute("aria-invalid", "true");
-  const receipts = page.getByRole("button", { name: "Receipts Choose files" });
-  await expect(receipts).toHaveAccessibleDescription(
-    "One file for each receipt."
-  );
-  await expect(receipts).not.toHaveAttribute("aria-invalid");
-  // The label names its control: a press on it opens the picker.
-  const chooser = await pickerFrom(page, async () => {
-    await page.getByText("Receipts", { exact: true }).click();
-  });
-  expect(chooser.isMultiple()).toBe(true);
+}
+
+test.describe("before the script runs", () => {
+  // The page as a browser shows it with no script: the browser's own input is the control.
+  test.use({ javaScriptEnabled: false });
+
+  for (const [index, { label, error }] of inFields.entries()) {
+    test(`in a Field (${label}), the browser's own input is named by the field's label and described by its limits, its words${error ? " and its error" : ""}; the label opens its picker`, async ({
+      page,
+    }) => {
+      await page.goto(
+        new URL("/examples/file-upload/field-script", process.env.BASE_URL).href
+      );
+      // The fields stand in the example's order.
+      const input = page.locator("[data-slot=file-upload-input]").nth(index);
+      await expect(input).toHaveAccessibleName(`${label} Choose files`);
+      await expect(input).toHaveAccessibleDescription(describedAs(error));
+      await (error
+        ? expect(input).toHaveAttribute("aria-invalid", "true")
+        : expect(input).not.toHaveAttribute("aria-invalid"));
+      const chooser = await pickerFrom(page, async () => {
+        await page.getByText(label, { exact: true }).click();
+      });
+      expect(chooser.isMultiple()).toBe(true);
+    });
+  }
 });

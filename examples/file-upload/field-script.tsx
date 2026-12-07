@@ -1,6 +1,7 @@
-// FileUploads a spec reads (tests/file-upload.spec.ts): in a Field with its label, its description
-// and an error the page decided, as a dropzone and as a button, so a spec can read what Choose files
-// is named and described by.
+// FileUploads a spec reads (tests/file-upload.spec.ts): in a Field with its label and its
+// description, as a dropzone and as a button, each with and without an error the page decided, so a
+// spec can read what Choose files, and the browser's own input before the script runs, is named and
+// described by.
 "use client";
 
 import {
@@ -17,24 +18,30 @@ const layout = stylex.create({
   column: { display: "grid", gap: space[6], width: "100%", maxWidth: 440 },
 });
 
+/** Each form, once with an error the page decided and once without. */
+const fields = [
+  { name: "contracts", label: "Contracts", variant: "dropzone", error: true },
+  { name: "photos", label: "Photos", variant: "dropzone", error: false },
+  { name: "invoices", label: "Invoices", variant: "button", error: true },
+  { name: "receipts", label: "Receipts", variant: "button", error: false },
+] as const;
+
 export default function FileUploadFieldScript() {
   return (
     <div {...stylex.props(layout.column)}>
-      <Field name="contracts" data-invalid>
-        <FieldLabel>Contracts</FieldLabel>
-        <FileUpload
-          multiple
-          description="PDF, up to 10 MB each"
-          accept={[".pdf"]}
-        />
-        <FieldDescription>Signed copies only.</FieldDescription>
-        <FieldError>Add the signed contract.</FieldError>
-      </Field>
-      <Field name="receipts">
-        <FieldLabel>Receipts</FieldLabel>
-        <FileUpload variant="button" multiple />
-        <FieldDescription>One file for each receipt.</FieldDescription>
-      </Field>
+      {fields.map((field) => (
+        <Field key={field.name} name={field.name} data-invalid={field.error}>
+          <FieldLabel>{field.label}</FieldLabel>
+          <FileUpload
+            variant={field.variant}
+            multiple
+            description="PDF, up to 10 MB each"
+            accept={[".pdf"]}
+          />
+          <FieldDescription>Signed copies only.</FieldDescription>
+          {field.error ? <FieldError>Add the signed copy.</FieldError> : null}
+        </Field>
+      ))}
     </div>
   );
 }

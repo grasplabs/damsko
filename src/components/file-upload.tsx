@@ -51,6 +51,7 @@ import type { LayoutStyle } from "../lib/utils";
 import { iconVars, motionVars } from "../lib/vars.stylex";
 import { Button } from "./button";
 import { useFieldControl } from "./field";
+import type { FieldControlProps } from "./field";
 import { useHandover } from "./file-upload-handover";
 import { Progress } from "./progress";
 import { Spinner } from "./spinner";
@@ -396,8 +397,21 @@ interface NativeProps {
   required: boolean | undefined;
   disabled: boolean | undefined;
   label: string;
+  /** Its limits' words, which describe it first. */
+  describedBy: string | undefined;
+  /** The Field round it: its id (the label's `for`), its words, its error and its state. */
+  field: FieldControlProps | null;
 }
 
+/** Ids joined for aria-describedby or aria-labelledby, or nothing. */
+const joined = (ids: (string | undefined)[]) =>
+  ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * The browser's own file input, until the script runs: the control then, so it carries its Field's
+ * wiring as Choose files does after: the label's `for`, its name (the label's words, then its own),
+ * its limits and the field's words, its error, and the Field's out-of-use state.
+ */
 const Native = ({
   native,
   name,
@@ -406,22 +420,35 @@ const Native = ({
   required,
   disabled,
   label,
+  describedBy,
+  field,
 }: NativeProps) => (
   <input
     ref={native}
+    id={field?.id}
     data-slot="file-upload-input"
     type="file"
     name={name}
     accept={typeof accept === "string" ? accept : accept?.join(",")}
     multiple={multiple}
     required={required}
-    disabled={disabled}
+    disabled={disabled ?? field?.disabled}
     aria-label={label}
+    aria-labelledby={
+      field?.["aria-labelledby"] === undefined
+        ? undefined
+        : joined([field["aria-labelledby"], field.id])
+    }
+    aria-describedby={joined([describedBy, field?.["aria-describedby"]])}
+    aria-invalid={field?.["aria-invalid"]}
     {...stylex.props(styles.native)}
   />
 );
 
-/** The button that opens the picker: unseen to the keys and a screen reader until the script runs. */
+/**
+ * The button that opens the picker. Until the script runs it is only its look, unseen to the keys
+ * and a screen reader, and takes none of the Field's wiring: the browser's own input has it then.
+ */
 const Trigger = ({
   mounted,
   icon,
@@ -432,22 +459,21 @@ const Trigger = ({
   icon: boolean;
   describedBy: string | undefined;
   label: string;
-}) => (
-  <FileInputTrigger
-    render={
-      <Button
-        variant="outline"
-        size="sm"
-        aria-describedby={describedBy}
-        aria-hidden={mounted ? undefined : true}
-        tabIndex={mounted ? undefined : -1}
-      >
-        {icon ? <Icon icon={UploadIcon} /> : null}
-        {label}
-      </Button>
-    }
-  />
-);
+}) => {
+  const button = (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-describedby={describedBy}
+      aria-hidden={mounted ? undefined : true}
+      tabIndex={mounted ? undefined : -1}
+    >
+      {icon ? <Icon icon={UploadIcon} /> : null}
+      {label}
+    </Button>
+  );
+  return mounted ? <FileInputTrigger render={button} /> : button;
+};
 
 /** One file's row: its mark, its name and where its sending is, its actions, and its progress. */
 const Row = ({
@@ -532,6 +558,34 @@ const Row = ({
       ) : null}
     </>
   );
+};
+
+/** What the upload takes, in words: the page's own, or its kinds and size, or nothing. */
+const limitsOf = ({
+  description,
+  accept,
+  maxFileSize,
+  words,
+  locale,
+}: {
+  description: string | undefined;
+  accept: FileUploadProps["accept"];
+  maxFileSize: number | undefined;
+  words: Words;
+  locale: string | undefined;
+}) => {
+  const types = typesOf(accept);
+  if (description !== undefined) {
+    return description;
+  }
+  return types.length > 0 || maxFileSize !== undefined
+    ? words.limits(
+        types,
+        maxFileSize === undefined
+          ? undefined
+          : formatFileSize(maxFileSize, locale)
+      )
+    : undefined;
 };
 
 /** The files sent, failed or on their way, and how to send one, stopping what a removed one runs. */
@@ -652,7 +706,8 @@ export const FileUpload = ({
     files.focus();
   });
   const descriptionId = useId();
-  // The name it is sent under: its own, or its Field's.
+  // The name it is sent under, its own or its Field's; and, until the script runs, the Field's
+  // wiring for the browser's own input.
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
 
@@ -684,18 +739,10 @@ export const FileUpload = ({
     setSaid(lines.join(" "));
   };
 
-  const types = typesOf(accept);
-  const limits =
-    description ??
-    (types.length > 0 || maxFileSize !== undefined
-      ? words.limits(
-          types,
-          maxFileSize === undefined
-            ? undefined
-            : formatFileSize(maxFileSize, locale)
-        )
-      : undefined);
+  const limits = limitsOf({ description, accept, maxFileSize, words, locale });
   const hasLimits = limits !== undefined && limits !== "";
+  // Its limits describe Choose files, and the browser's own input before it.
+  const limitsId = hasLimits ? descriptionId : undefined;
   const fallback = mounted ? null : (
     <Native
       native={native}
@@ -705,13 +752,15 @@ export const FileUpload = ({
       required={required}
       disabled={disabled}
       label={words.select}
+      describedBy={limitsId}
+      field={field}
     />
   );
   const trigger = (icon: boolean) => (
     <Trigger
       mounted={mounted}
       icon={icon}
-      describedBy={hasLimits ? descriptionId : undefined}
+      describedBy={limitsId}
       label={words.select}
     />
   );
