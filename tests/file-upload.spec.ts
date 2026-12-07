@@ -260,3 +260,27 @@ test("a file's row wears the mark of its kind", async ({ page }) => {
   await expect(page.getByRole("listitem")).toHaveCount(2);
   expect(await markOf("contract.pdf")).not.toBe(await markOf("scan.png"));
 });
+
+test("in a Field, Choose files is named by the field's label and described by its words, its limits and its error", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "field-script");
+  const contracts = page.getByRole("button", {
+    name: "Contracts Choose files",
+  });
+  // What it takes first, then the field's own words and its error.
+  await expect(contracts).toHaveAccessibleDescription(
+    "PDF, up to 10 MB each Signed copies only. Add the signed contract."
+  );
+  await expect(contracts).toHaveAttribute("aria-invalid", "true");
+  const receipts = page.getByRole("button", { name: "Receipts Choose files" });
+  await expect(receipts).toHaveAccessibleDescription(
+    "One file for each receipt."
+  );
+  await expect(receipts).not.toHaveAttribute("aria-invalid");
+  // The label names its control: a press on it opens the picker.
+  const chooser = await pickerFrom(page, async () => {
+    await page.getByText("Receipts", { exact: true }).click();
+  });
+  expect(chooser.isMultiple()).toBe(true);
+});
