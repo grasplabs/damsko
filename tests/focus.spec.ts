@@ -131,9 +131,9 @@ test("focus the keyboard gave before the page woke stays the keyboard's when it 
   page,
   browserName,
 }) => {
-  const wake = await openExampleAsleep(page, "file-upload", "basic");
+  const wake = await openExampleAsleep(page, "image-upload", "basic");
   // Until the script runs, the control is the browser's own file input.
-  const control = page.getByRole("button", { name: "Choose files" });
+  const control = page.getByRole("button", { name: /^Change/u });
   await expect(control).toBeAttached();
   await page.keyboard.press(tab(browserName));
   await expect(control).toBeFocused();
@@ -143,4 +143,25 @@ test("focus the keyboard gave before the page woke stays the keyboard's when it 
   await expect(control).toBeFocused();
   await expect(control).not.toHaveAttribute("data-focus-pointer");
   await expect(control).not.toHaveCSS("outline-style", "none");
+});
+
+test("focus the page gave itself as it loaded (autofocus) is no keyboard's: moved on by code, it shows no ring", async ({
+  page,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "basic");
+  const control = page.getByRole("button", { name: /^Change/u });
+  await expect(control).toBeAttached();
+  // The browser's own file input, focused by the page itself, with no key pressed.
+  await control.evaluate((input) => {
+    input.setAttribute("autofocus", "");
+    if (input instanceof HTMLElement) {
+      input.focus();
+    }
+  });
+  await expect(control).toBeFocused();
+  await wake();
+  await expect(control).toHaveJSProperty("type", "button");
+  await expect(control).toBeFocused();
+  await expect(control).toHaveAttribute("data-focus-pointer");
+  await expect(control).toHaveCSS("outline-style", "none");
 });
