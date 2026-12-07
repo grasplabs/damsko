@@ -47,6 +47,10 @@ CommandDialog puts the list in a dialog's panel over the page: its button opens 
 
 <Stage path="command/dialog" live label="A palette over the page" />
 
+A palette that is a page's one question rather than a quick jump takes `size="large"`: wider, on the window's middle, its list one height whatever it shows, so nothing moves while someone types. On a phone it is a sheet, as any palette.
+
+<Stage path="command/large" live label="A large palette" />
+
 ## Written out by hand
 
 The list as parts: CommandGroup with its `heading`, CommandItem with the command's words as children, its keys as a CommandShortcut and what `items` says of a command as props, and CommandSeparator. A CommandItem's own `onAction` runs before the Command's.

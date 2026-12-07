@@ -164,6 +164,37 @@ test("CommandDialog opens from its button, a command run closes it, and focus go
   await expect(button).toBeFocused();
 });
 
+test("a large CommandDialog stands wider on the window's middle, and its list keeps one height as results change", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExample(page, "command", "large");
+  await page.getByRole("button", { name: "Choose a country" }).click();
+  const dialog = page.getByRole("dialog", { name: "Choose a country" });
+  await expect(dialog).toBeVisible();
+  const list = dialog.getByRole("listbox");
+  const box = async () => await dialog.boundingBox();
+  const listHeight = async () =>
+    await list.evaluate((node) => node.getBoundingClientRect().height);
+  const open = await box();
+  const before = await listHeight();
+  await page.keyboard.type("land");
+  await expect(dialog.getByRole("option")).toHaveCount(5);
+  const after = await listHeight();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+
+  const middle = (open?.y ?? 0) + (open?.height ?? 0) / 2;
+  expect({
+    // 40rem wide.
+    width: Math.round(open?.width ?? 0),
+    // Its middle is the window's.
+    middle: Math.abs(middle - 400) <= 2,
+    held: Math.abs(after - before) <= 0.5,
+  }).toStrictEqual({ width: 640, middle: true, held: true });
+  await expect(page.getByText("Chosen: Finland.")).toBeVisible();
+});
+
 test("CommandDialog opens on its shortcut from anywhere on the page, and Escape gives focus back", async ({
   page,
 }) => {
