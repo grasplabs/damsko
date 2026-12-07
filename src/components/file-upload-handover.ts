@@ -1,10 +1,11 @@
 // The handover both uploads make as the page wakes: until its script runs, the browser's own file
 // input does the work, wired to its Field as the live control is; then the live control is drawn
 // in its place. A person who had already reached that input by keyboard keeps their place: focus
-// goes on to the live control, not to the page.
+// goes on to the live control, not to the page. What they chose there moves over with them.
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
+import type { FileInputController } from "@ui-sdk/react/file-input";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 
@@ -63,6 +64,27 @@ export const fieldWiringOf = ({
 };
 
 /**
+ * The names an upload is sent under: `native` for the browser's own input until the script runs,
+ * `live` for UI SDK's File Input after. One that saves its own files (`onUpload`) sends none with
+ * its form, and until the script runs the browser's own input alone carries the name. The live one
+ * is empty, not missing, when it carries none: without a name, File Input takes its Field's.
+ */
+export const namesOf = ({
+  sentAs,
+  savesItsOwn,
+  mounted,
+}: {
+  /** Its own name, else its Field's. */
+  sentAs: string | undefined;
+  /** Whether it saves its own files (`onUpload`). */
+  savesItsOwn: boolean;
+  mounted: boolean;
+}) => ({
+  native: savesItsOwn ? undefined : sentAs,
+  live: savesItsOwn || !mounted ? "" : sentAs,
+});
+
+/**
  * The props of the browser's own file input, until the script runs: the control then, unseen over
  * what it stands in for, wired to its Field as the live control is after. Each upload draws it as
  * `<input ref={native} {...nativeInputOf(…)} />`.
@@ -104,22 +126,28 @@ export const nativeInputOf = ({
 
 /**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
- * the browser's own input, drawn only until then; `takeFocus` gives focus to the control that
- * takes its place, and runs when the input had it.
+ * the browser's own input, drawn only until then; files chosen in it move over to `files`, the live
+ * File Input's controller. `takeFocus` gives focus to the control that takes its place, and runs
+ * when the input had it.
  */
 export const useHandover = (
   native: RefObject<HTMLInputElement | null>,
+  files: Pick<FileInputController, "addFiles">,
   takeFocus: () => void
 ): boolean => {
   const [mounted, setMounted] = useState(false);
   const held = useRef(false);
 
   useEffect(() => {
-    held.current =
-      native.current !== null && native.current === document.activeElement;
+    const input = native.current;
+    held.current = input !== null && input === document.activeElement;
+    const early = input?.files;
+    if (early && early.length > 0) {
+      files.addFiles(early);
+    }
     // oxlint-disable-next-line react/set-state-in-effect -- the browser's own input hands over only once the page runs its script
     setMounted(true);
-  }, [native]);
+  }, [native, files]);
 
   // As the input leaves, before the browser takes a key: none falls on the page in between.
   useLayoutEffect(() => {

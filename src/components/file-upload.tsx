@@ -59,6 +59,7 @@ import { Button } from "./button";
 import { useFieldControl } from "./field";
 import {
   fieldWiringOf,
+  namesOf,
   nativeInputOf,
   outOfUse,
   useHandover,
@@ -769,7 +770,7 @@ export const FileUpload = ({
   const [files] = useState(createFileInputController);
   const native = useRef<HTMLInputElement>(null);
   // Until the page runs its script, the browser's own file input does the work.
-  const mounted = useHandover(native, () => {
+  const mounted = useHandover(native, files, () => {
     files.focus();
   });
   const descriptionId = useId();
@@ -778,14 +779,7 @@ export const FileUpload = ({
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
   const off = outOfUse(disabled, field);
-
-  useEffect(() => {
-    // Files chosen before the script ran move over to the live field.
-    const early = native.current?.files;
-    if (early && early.length > 0) {
-      files.addFiles(early);
-    }
-  }, [files]);
+  const names = namesOf({ sentAs, savesItsOwn: Boolean(onUpload), mounted });
 
   const change = (next: File[], details: FileInputValueChangeDetails) => {
     drop(details.removed);
@@ -818,7 +812,7 @@ export const FileUpload = ({
         slot: "file-upload-input",
         wiring: fieldWiringOf({ field, describedBy: limitsId }),
         "aria-label": words.select,
-        name: onUpload ? undefined : sentAs,
+        name: names.native,
         accept,
         multiple,
         required,
@@ -869,10 +863,8 @@ export const FileUpload = ({
         accept={accept}
         maxSize={maxFileSize}
         maxFiles={maxFiles}
-        // With `onUpload` the files are sent by it, not with the form; and until the script runs,
-        // the browser's own input alone carries the name and `required`. An empty name, not none:
-        // with none, File Input takes its Field's, and its own input would be sent too.
-        name={onUpload || !mounted ? "" : sentAs}
+        // Until the script runs, the browser's own input alone carries `required`.
+        name={names.live}
         required={mounted && required}
         disabled={off}
         value={value}

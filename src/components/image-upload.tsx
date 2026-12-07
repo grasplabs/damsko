@@ -12,9 +12,10 @@
 // It is FileUpload's machinery (UI SDK's File Input): the same checks of type and size, the same
 // refusals said with their reason. Given `onUpload`, a new picture is saved at once: the well shows
 // it dimmed with a spinner while it saves, and a destructive edge with Try again on it if the save
-// failed; remove then puts the picture back as it was. Without `onUpload` the file goes with the
-// form. Without script it is the browser's own file input, over the whole well. Every value is a
-// token. A caller may set layout only (the `style` prop).
+// failed; remove then puts the picture back as it was, and nothing goes with the form. Without
+// `onUpload` the file goes with the form. Without script it is the browser's own file input, over
+// the whole well, and a picture chosen there is kept as the script runs. Every value is a token. A
+// caller may set layout only (the `style` prop).
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
@@ -53,8 +54,9 @@ import { iconVars, motionVars } from "../lib/vars.stylex";
 import { useFieldControl } from "./field";
 import {
   fieldWiringOf,
-  nativeInputOf,
   joined,
+  namesOf,
+  nativeInputOf,
   outOfUse,
   useHandover,
 } from "./file-upload-handover";
@@ -189,8 +191,13 @@ const styles = stylex.create({
     fontFamily: "inherit",
     fontWeight: font.weightMedium,
     lineHeight: 1,
-    cursor: { default: "pointer", ":disabled": "default" },
-    opacity: { default: 1, ":disabled": sizes.opacityDisabled },
+    // Out of use, it looks it before the script runs, round the browser's own input, as after.
+    cursor: { default: "pointer", ":disabled": "not-allowed" },
+    opacity: {
+      default: 1,
+      ":disabled": sizes.opacityDisabled,
+      ":has(> input:disabled)": sizes.opacityDisabled,
+    },
     transitionProperty: "box-shadow",
     transitionDuration: motionVars.hover,
     transitionTimingFunction: duration.ease,
@@ -739,7 +746,7 @@ export const ImageUpload = ({
   const root = useRef<HTMLDivElement>(null);
   const native = useRef<HTMLInputElement>(null);
   // Until the page runs its script, the browser's own file input does the work.
-  const mounted = useHandover(native, () => {
+  const mounted = useHandover(native, files, () => {
     root.current
       ?.querySelector<HTMLElement>("[data-slot=image-upload-button]")
       ?.focus();
@@ -748,6 +755,11 @@ export const ImageUpload = ({
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
   const off = outOfUse(disabled, field);
+  const names = namesOf({
+    sentAs,
+    savesItsOwn: Boolean(picture.onUpload),
+    mounted,
+  });
 
   const shown = pending?.preview ?? kept;
   const status: Status = pending?.status ?? "idle";
@@ -798,9 +810,7 @@ export const ImageUpload = ({
       <FileInput
         accept={accept}
         maxSize={maxFileSize}
-        // Until the script runs, the browser's own input alone carries the name. An empty name, not
-        // none: with none, File Input takes its Field's, and its own input would be sent too.
-        name={mounted ? sentAs : ""}
+        name={names.live}
         disabled={off}
         controller={files}
         onValueChange={change}
@@ -813,7 +823,7 @@ export const ImageUpload = ({
             native={native}
             look={{ shown, fit, fallback, status, size }}
             tip={tipFor(status, words, description)}
-            control={{ ...wiring, name: sentAs, accept, disabled: off }}
+            control={{ ...wiring, name: names.native, accept, disabled: off }}
             onOpen={() => {
               files.open();
             }}

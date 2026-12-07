@@ -1178,24 +1178,37 @@ test("a picture chosen before the page wakes is kept as it wakes, and goes with 
   expect(await sent()).toStrictEqual(["picture face.png"]);
 });
 
-/** How see-through an element is drawn, 1 for not at all. */
-const opacityOf = async (element: Locator) =>
-  Number(await element.evaluate((each) => getComputedStyle(each).opacity));
+/**
+ * How an element looks: how see-through it is drawn (1 for not at all), and the pointer over its
+ * middle, as whatever is on top there sets it.
+ */
+const lookOf = async (element: Locator) =>
+  await element.evaluate((each) => {
+    const box = each.getBoundingClientRect();
+    const top = document.elementFromPoint(
+      box.x + box.width / 2,
+      box.y + box.height / 2
+    );
+    return {
+      opacity: Number(getComputedStyle(each).opacity),
+      pointer: top === null ? "" : getComputedStyle(top).cursor,
+    };
+  });
 
 test("an image upload out of use looks it before the page wakes as it does after", async ({
   page,
 }) => {
   const wake = await openExampleAsleep(page, "image-upload", "form-script");
   // Before: the well round the browser's own input. After: the well, a button.
-  const asleep = await opacityOf(
+  const asleep = await lookOf(
     page.locator("[data-slot=image-upload-input]").nth(2).locator("..")
   );
   await wake();
-  const awake = await opacityOf(
+  const awake = await lookOf(
     page.getByRole("button", { name: "Badge Add a picture" })
   );
-  expect(awake).toBeLessThan(1);
-  expect(asleep).toBe(awake);
+  expect(awake.opacity).toBeLessThan(1);
+  expect(asleep).toStrictEqual(awake);
 });
 
 test.describe("an image upload before the script runs", () => {
