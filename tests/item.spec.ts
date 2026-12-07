@@ -627,6 +627,28 @@ test("a grid with columns stands at most so many tiles a row, by its own width, 
   expect(Math.min(...widths)).toBeGreaterThanOrEqual(240);
 });
 
+test("small tiles stand three a row in a 640px grid of three columns, two in a narrower grid, one at a phone's width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExample(page, "item", "tile-size");
+  const grid = page.getByRole("list", { name: "Sources" });
+  // The example's column is 40rem: at the default tile's 15rem, three would need 744px.
+  expect(
+    await grid.evaluate((list) => list.getBoundingClientRect().width)
+  ).toBe(640);
+  expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 3]);
+  // By the grid's own width, not the window's: at 500px two a row, at a phone's 358px one.
+  await grid.evaluate((list) => {
+    list.style.width = "500px";
+  });
+  expect(await tilesPerRow(grid)).toStrictEqual([2, 2, 2, 2, 1]);
+  await grid.evaluate((list) => {
+    list.style.width = "358px";
+  });
+  expect(await tilesPerRow(grid)).toStrictEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
+});
+
 test("a complete row has the success edge and a glow inside it, a check, and says it after its title; the others none", async ({
   page,
 }) => {
@@ -686,6 +708,54 @@ test("a row that turns on and off is a toggle button: pressed while complete, it
   await slack.click();
   await expect(slack).toHaveAttribute("aria-pressed", "false");
   await expect(marks).toHaveCount(1);
+});
+
+test("a toggle row that is on is named by its title and its own status word, pressed and described by its line; with no word of its own, by its title alone", async ({
+  page,
+}) => {
+  await openExample(page, "item", "status-text");
+  const list = page.getByRole("list", { name: "Sources to ask for" });
+  // The hidden words stand apart as a box of their own, so every engine's tree has a space before
+  // the comma ("Dropbox , requested"), which no screen reader says.
+  const dropbox = list.getByRole("button", {
+    name: /^Dropbox ?, requested$/u,
+    pressed: true,
+  });
+  await expect(dropbox).toBeVisible();
+  await expect(dropbox).toHaveAccessibleDescription("Files and folders");
+  // Off, it is not complete: named by its title alone, not pressed.
+  const drive = list.getByRole("button", {
+    name: "Google Drive",
+    exact: true,
+    pressed: false,
+  });
+  await expect(drive).toBeVisible();
+  await drive.click();
+  await expect(
+    list.getByRole("button", {
+      name: /^Google Drive ?, requested$/u,
+      pressed: true,
+    })
+  ).toBeVisible();
+  await dropbox.click();
+  await expect(
+    list.getByRole("button", { name: "Dropbox", exact: true, pressed: false })
+  ).toBeVisible();
+
+  // Without a word of its own, the pressed state says it: a toggle that is on is its title alone.
+  await openExample(page, "item", "pressed");
+  await expect(
+    page.getByRole("button", { name: "Slack", exact: true, pressed: true })
+  ).toBeVisible();
+  // And a plain complete row says the provider's word after its title.
+  await openExample(page, "item", "status");
+  await expect(page.getByRole("list", { name: "Getting started" }))
+    .toMatchAriaSnapshot(`
+    - list:
+      - listitem: /^Add your company's name ?, done/
+      - listitem: /^Connect a bank account ?, done/
+      - listitem: /^Invite your team(?!, done)/
+  `);
 });
 
 test("a complete row's press shows the keyboard's ring, and in forced colours the ring stands apart from its edge", async ({
