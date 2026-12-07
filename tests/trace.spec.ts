@@ -423,10 +423,8 @@ test("a small trace stands in the small text, and its row's chevron points to th
   const row = page.getByRole("button", { name: /Looked at 2 sources/u });
   const turn = async () =>
     await row.evaluate((node) => {
-      const chevron = node.lastElementChild?.firstElementChild;
-      return chevron === null || chevron === undefined
-        ? ""
-        : getComputedStyle(chevron).transform;
+      const chevron = node.lastElementChild;
+      return chevron === null ? "" : getComputedStyle(chevron).transform;
     });
   const textSize = await row.evaluate(
     (node) => getComputedStyle(node).fontSize

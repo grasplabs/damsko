@@ -12,7 +12,13 @@ import * as stylex from "@stylexjs/stylex";
 const zooms = ["50%", "75%", "100%", "150%", "200%"];
 
 const layout = stylex.create({
-  bar: { display: "flex", alignItems: "center", gap: space["1"] },
+  bar: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["1"],
+    // On a touch screen each tool's target reaches the middle of the gap to the next.
+    "--tap-room-inline": `calc(${space["1"]} / 2)`,
+  },
 });
 
 // A select among a bar's tools that shows only its value: its tooltip says what it chooses, under a

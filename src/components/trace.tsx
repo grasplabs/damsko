@@ -435,7 +435,7 @@ const styles = stylex.create({
     },
   },
   chevronSm: {
-    [iconVars.size]: `calc(${size.iconSm} * 3 / 4)`,
+    [iconVars.size]: `calc(${size.iconSm} * 0.75)`,
   },
   // A nested row's chevron turns to ink with its words under the pointer.
   chevronNested: {

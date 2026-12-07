@@ -21,7 +21,7 @@ export default function ThemeToggleIcon() {
       <div {...stylex.props(layout.ground)}>
         <div {...stylex.props(layout.row)}>
           <h3 {...stylex.props(layout.title)}>Inbox</h3>
-          <div {...stylex.props(layout.pair)}>
+          <div {...stylex.props(layout.sizes)}>
             {(["xs", "sm", "default", "lg"] as const).map((size) => (
               <ThemeToggle
                 key={size}
