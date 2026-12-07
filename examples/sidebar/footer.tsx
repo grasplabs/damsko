@@ -115,7 +115,7 @@ export default function SidebarFooterExample() {
           </SidebarContent>
           <SidebarSeparator />
           <SidebarFooter>
-            <ThemeToggle size="sm" mode={mode} onModeChange={setMode} />
+            <ThemeToggle mode={mode} onModeChange={setMode} />
             <SidebarMenu>
               <SidebarMenuItem>
                 <DropdownMenu>

@@ -36,7 +36,10 @@
 // carries traceCardMarker (Tool's) the trigger runs the card's width and takes no fill: its words
 // turn to ink, as a step that opens did in the original. A TraceIcon with nothing in it is the
 // status mark: a dot, the working mark (Agent indicator) on the trace's last running line, the
-// alert when the step failed. A running title shimmers (Shimmer) in ink, a failed one stands in the body's ink beside
+// alert when the step failed. A small Trace (`size="sm"`) stands in the small text, its steps a
+// little closer and its trigger as tall as its words, grey when open too, under an answer that
+// outweighs it. The trigger's chevron points down while closed and up once open, at every size.
+// A running title shimmers (Shimmer) in ink, a failed one stands in the body's ink beside
 // its red mark. Each status is said in words after the
 // line, not only by its mark and colour.
 //
@@ -91,10 +94,19 @@ import { Shimmer } from "./shimmer";
 /** Where the work a line reports stands: `running` under way, `error` failed, `pending` not begun. Without one it is done. */
 export type TraceLineStatus = "running" | "error" | "pending";
 
+/** How large a trace's words stand: `sm` for a quiet line over an answer, which the answer outweighs. */
+export type TraceSize = "default" | "sm";
+
 /** Every prop a Trace takes. */
 export interface TraceProps {
   /** Its rows: TraceLine, TraceCollapsible, or a link or a dialog's trigger round a TraceLine. */
   children: ReactNode;
+  /**
+   * How large its words stand. `sm`: the small text, steps a little closer, a trigger as tall as its
+   * words, grey when open too. A Trace inside another takes the outer one's size unless it sets its own.
+   * @default "default"
+   */
+  size?: TraceSize;
   /** Where it sits and how wide it is. */
   style?: LayoutStyle;
 }
@@ -183,6 +195,7 @@ export interface TraceCollapsibleContentProps {
 const FORCED = media.forcedColors;
 const REDUCED = media.reducedMotion;
 const HOVER = media.hover;
+const COARSE = media.pointerCoarse;
 const OPEN = ":is([aria-expanded=true])";
 const OFF = ":is([data-disabled])";
 
@@ -214,6 +227,13 @@ const styles = stylex.create({
     lineHeight: font.textSmLine,
     color: colors.mutedForeground,
   },
+  // Small: its rows lift their touch targets over the steps after them (collapsibleStepSm), within
+  // the trace, never over the page round it.
+  traceSm: {
+    isolation: "isolate",
+    fontSize: font.textXs,
+    lineHeight: font.textXsLine,
+  },
   // A line: its mark in its seat, its words and whatever stands beside them, wrapping where there
   // is no room; a long title wraps beside its mark rather than under it.
   line: {
@@ -238,6 +258,9 @@ const styles = stylex.create({
     animationTimingFunction: duration.ease,
     animationFillMode: "backwards",
   },
+  stepSm: {
+    paddingBlock: space["1"],
+  },
   icon: {
     [iconVars.size]: size.iconSm,
     [iconVars.stroke]: size.iconStroke,
@@ -260,6 +283,9 @@ const styles = stylex.create({
   seatStep: {
     top: { default: null, ":first-child": space["2"] },
   },
+  seatStepSm: {
+    top: { default: null, ":first-child": space["1"] },
+  },
   // The joining line, from under a step's first mark to the next step's, clear of both by
   // space-1: a line of square pixels, as wide as they are tall, one in every space-1, faint ahead
   // of the work and drawn in muted ink once the step is done. None under the last row.
@@ -278,6 +304,10 @@ const styles = stylex.create({
     backgroundSize: `100% ${space["1"]}`,
     color: { default: colors.agentIndicatorRest, [FORCED]: "GrayText" },
     forcedColorAdjust: "none",
+  },
+  joinSm: {
+    top: `calc(${space["1"]} + 1lh - ${LEADING} + ${space["1"]})`,
+    bottom: `calc(-1 * ${LEADING})`,
   },
   joinDone: {
     color: { default: colors.mutedForeground, [FORCED]: "CanvasText" },
@@ -310,6 +340,8 @@ const styles = stylex.create({
   titleRunning: { color: colors.foreground },
   // Failed: the body's ink, the red is its mark's.
   titleError: { color: colors.bodyForeground },
+  // Small, where steps go without marks: the red is the words'.
+  titleErrorSm: { color: colors.destructive },
   description: {
     color: colors.mutedForeground,
     overflowWrap: "anywhere",
@@ -332,6 +364,17 @@ const styles = stylex.create({
       default: null,
       ":not(:only-child)": `calc(${space["2"]} - ${ROOM})`,
     },
+  },
+  // Small: its trigger is as tall as its words, so among steps it takes a small step's room, and
+  // towards a control above or below it its touch target reaches only the edge of its own row,
+  // where the next row's starts. Where none is, it reaches the full 44px over the lines beside it,
+  // which take no press. On a touch screen, where the target reaches past it, it stands above the
+  // steps after it, which would otherwise be drawn over it (inside the trace, which isolates it).
+  collapsibleStepSm: {
+    position: { default: null, [COARSE]: "relative" },
+    zIndex: { default: null, [COARSE]: 1 },
+    paddingBlock: { default: 0, ":not(:only-child)": space["1"] },
+    "--tap-room-block": { default: null, ":not(:only-child)": space["1"] },
   },
   // The trigger: the original's activity line, only as wide as its line and chevron (a card's width
   // in a card), at the text's own weight and line, muted until the pointer is on it or it is open,
@@ -378,17 +421,34 @@ const styles = stylex.create({
       [OFF]: { default: colors.subtleForeground, [FORCED]: "GrayText" },
     },
   },
+  // Small: as tall as its words, the chevron close to them, grey when open too: the answer under
+  // it outweighs it. Its touch target keeps its size.
+  triggerSm: {
+    minHeight: 0,
+    paddingBlock: 0,
+    columnGap: space["1"],
+    fontSize: font.textXs,
+    lineHeight: font.textXsLine,
+    color: {
+      default: colors.mutedForeground,
+      ":hover": { default: null, [HOVER]: colors.foreground },
+      [OFF]: { default: colors.subtleForeground, [FORCED]: "GrayText" },
+    },
+  },
   // A row inside a row's panel: no fill under the pointer or the press, only its ink.
   triggerNested: {
     backgroundColor: "transparent",
   },
-  // Points down while closed and turns up as it opens.
+  // Points down while closed and turns up as it opens, as the kit's every disclosure does.
   chevron: {
     color: colors.mutedForeground,
     transform: {
       default: null,
       ":is([aria-expanded=true] > *)": "rotate(0.5turn)",
     },
+  },
+  chevronSm: {
+    [iconVars.size]: `calc(${size.iconSm} * 0.75)`,
   },
   // A nested row's chevron turns to ink with its words under the pointer.
   chevronNested: {
@@ -438,21 +498,37 @@ const spokenText = (element: Element): string => {
 
 // Whether a line here is a step (straight inside a Trace) or a trigger's words.
 const StepContext = createContext(false);
+// How large the trace a part is in stands.
+const SizeContext = createContext<TraceSize>("default");
 // Whether a part is inside a row's panel.
 const NestedContext = createContext(false);
 // The status of the line a part is in.
 const StatusContext = createContext<TraceLineStatus | undefined>(undefined);
 
 /** A list of lines: the steps an assistant takes. */
-export const Trace = ({ children, style }: TraceProps) => (
-  <div data-slot="trace" {...stylex.props(styles.trace, style)}>
-    <StepContext value>{children}</StepContext>
-  </div>
-);
+export const Trace = ({ children, size: own, style }: TraceProps) => {
+  const outer = use(SizeContext);
+  const traceSize = own ?? outer;
+  return (
+    <div
+      data-slot="trace"
+      {...stylex.props(
+        styles.trace,
+        traceSize === "sm" && styles.traceSm,
+        style
+      )}
+    >
+      <SizeContext value={traceSize}>
+        <StepContext value>{children}</StepContext>
+      </SizeContext>
+    </div>
+  );
+};
 
 /** One line: its mark, its title and a quiet description. Wrap it in a trigger or a link to make it do something. */
 export const TraceLine = ({ children, status, style }: TraceLineProps) => {
   const step = use(StepContext);
+  const small = use(SizeContext) === "sm";
   const words = useI18n().trace;
   const ref = useRef<HTMLSpanElement>(null);
 
@@ -475,7 +551,12 @@ export const TraceLine = ({ children, status, style }: TraceLineProps) => {
       ref={ref}
       data-slot="trace-line"
       data-status={status}
-      {...stylex.props(styles.line, step && styles.step, style)}
+      {...stylex.props(
+        styles.line,
+        step && styles.step,
+        step && small && styles.stepSm,
+        style
+      )}
     >
       <StatusContext value={status}>{children}</StatusContext>
       {/* The status in words, for a screen reader: the mark and the colour say it to the eye. */}
@@ -489,6 +570,7 @@ export const TraceLine = ({ children, status, style }: TraceLineProps) => {
           aria-hidden="true"
           {...stylex.props(
             styles.join,
+            small && styles.joinSm,
             status === undefined && styles.joinDone
           )}
         />
@@ -501,6 +583,7 @@ export const TraceLine = ({ children, status, style }: TraceLineProps) => {
 export const TraceIcon = ({ children, style }: TraceIconProps) => {
   const status = use(StatusContext);
   const step = use(StepContext);
+  const small = use(SizeContext) === "sm";
   let mark = children;
   if (mark === undefined && status === "error") {
     mark = <Icon icon={CircleAlertIcon} />;
@@ -532,6 +615,7 @@ export const TraceIcon = ({ children, style }: TraceIconProps) => {
         status === "error" && styles.iconError,
         styles.seat,
         step && styles.seatStep,
+        step && small && styles.seatStepSm,
         style
       )}
     >
@@ -543,6 +627,7 @@ export const TraceIcon = ({ children, style }: TraceIconProps) => {
 /** What happened, in one sentence. It shimmers while its line runs. */
 export const TraceTitle = ({ children, style }: TraceTitleProps) => {
   const status = use(StatusContext);
+  const small = use(SizeContext) === "sm";
   return (
     <span
       data-slot="trace-title"
@@ -550,6 +635,7 @@ export const TraceTitle = ({ children, style }: TraceTitleProps) => {
         styles.title,
         status === "running" && styles.titleRunning,
         status === "error" && styles.titleError,
+        status === "error" && small && styles.titleErrorSm,
         style
       )}
     >
@@ -589,6 +675,7 @@ export const TraceCollapsible = ({
   style,
 }: TraceCollapsibleProps) => {
   const step = use(StepContext);
+  const small = use(SizeContext) === "sm";
   return (
     // The slot is set on the element drawn: UI SDK keeps a part's own data-slot over a prop.
     <CollapsiblePrimitive
@@ -600,6 +687,7 @@ export const TraceCollapsible = ({
       {...stylex.props(
         styles.collapsible,
         step && styles.collapsibleStep,
+        step && small && styles.collapsibleStepSm,
         // Its rows stand edge to edge and its panel clips: every ring inside is drawn inside its
         // control, the trigger's on the card's own edge when it is one.
         ringInsetMarker,
@@ -618,6 +706,7 @@ export const TraceCollapsibleTrigger = ({
   style,
 }: TraceCollapsibleTriggerProps) => {
   const nested = use(NestedContext);
+  const small = use(SizeContext) === "sm";
   if (asChild && isValidElement<Record<string, unknown>>(children)) {
     return (
       <CollapsibleTriggerPrimitive
@@ -637,6 +726,7 @@ export const TraceCollapsibleTrigger = ({
         disclosureStyles.trigger,
         disclosureStyles.ghost,
         styles.trigger,
+        small && styles.triggerSm,
         nested && styles.triggerNested,
         focusRing,
         style
@@ -649,6 +739,7 @@ export const TraceCollapsibleTrigger = ({
         {...stylex.props(
           disclosureStyles.chevron,
           styles.chevron,
+          small && styles.chevronSm,
           nested && styles.chevronNested
         )}
       >

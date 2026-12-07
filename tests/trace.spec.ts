@@ -415,3 +415,182 @@ for (const [component, example] of [
     expect(shown).toBe(1);
   });
 }
+
+test("a small trace stands in the small text, and its row's chevron points down while closed and up once open, as every size's does", async ({
+  page,
+}) => {
+  await openExample(page, "trace", "small");
+  const row = page.getByRole("button", { name: /Looked at 3 sources/u });
+  /** The chevron's turn: its matrix's first value, 1 upright and -1 turned half round. */
+  const turn = async () =>
+    await row.evaluate((node) => {
+      const chevron = node.lastElementChild;
+      const { transform } =
+        chevron === null ? { transform: "" } : getComputedStyle(chevron);
+      return transform === "none" ? 1 : Math.round(new DOMMatrix(transform).a);
+    });
+  const textSize = await row.evaluate(
+    (node) => getComputedStyle(node).fontSize
+  );
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  const closed = await turn();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Searched the web")).toBeVisible();
+  await expect.poll(turn).toBe(-1);
+  expect({ textSize, closed }).toStrictEqual({ textSize: "13px", closed: 1 });
+});
+
+test("a small trace's steps, its row among them and the steps inside that row stand a small step apart; a failed one says so in red", async ({
+  page,
+}) => {
+  await openExample(page, "trace", "small");
+  await page.getByRole("button", { name: /Looked at 3 sources/u }).click();
+  await expect(page.getByText("Searched the web")).toBeVisible();
+  const room = await page.evaluate(() => {
+    const lines = [...document.querySelectorAll("[data-slot=trace-line]")];
+    const [step, row, inside] = [
+      lines.find((each) => each.textContent?.startsWith("Thought for")),
+      document.querySelector("[data-slot=trace-collapsible]"),
+      lines.find((each) => each.textContent?.startsWith("Searched the web")),
+    ].map((element) => {
+      if (element === null || element === undefined) {
+        return "";
+      }
+      const style = getComputedStyle(element);
+      return `${style.paddingTop} ${style.paddingBottom}`;
+    });
+    const probe = document.createElement("div");
+    probe.style.color = "var(--damsko-destructive)";
+    document.body.append(probe);
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    const failed = lines
+      .find((each) => each.textContent?.startsWith("Could not open"))
+      ?.querySelector("[data-slot=trace-title]");
+    return {
+      step,
+      row,
+      inside,
+      failedInRed:
+        failed !== null &&
+        failed !== undefined &&
+        getComputedStyle(failed).color === red,
+    };
+  });
+  expect(room).toStrictEqual({
+    step: "4px 4px",
+    row: "4px 4px",
+    inside: "4px 4px",
+    failedInRed: true,
+  });
+});
+
+/**
+ * Whether a finger on each edge a neighbour could take lands on that box's own control: in
+ * `small-rows`, both rows' top and bottom and the top of a link after them in their trace; in
+ * `small-alone`, the lone row's bottom and the top of the link under its trace.
+ */
+const fingersLand = async (page: Page) =>
+  await page.evaluate(() => {
+    const [first, second] = document.querySelectorAll<HTMLElement>(
+      "[data-slot=trace-collapsible-trigger]"
+    );
+    const inside = document.querySelector<HTMLElement>("[data-testid=link]");
+    const under = [...document.querySelectorAll<HTMLElement>("a")].find(
+      (each) => each.textContent === "See every source"
+    );
+    const edges: [HTMLElement | null | undefined, "top" | "bottom"][] =
+      under === undefined
+        ? [
+            [first, "top"],
+            [first, "bottom"],
+            [second, "top"],
+            [second, "bottom"],
+            [inside, "top"],
+          ]
+        : [
+            [first, "bottom"],
+            [under, "top"],
+          ];
+    return edges.map(([box, side]) => {
+      if (box === null || box === undefined) {
+        return "missing";
+      }
+      const rect = box.getBoundingClientRect();
+      const y = side === "top" ? rect.top + 0.5 : rect.bottom - 0.5;
+      const x = rect.left + Math.min(rect.width / 2, 40);
+      return document.elementFromPoint(x, y)?.closest("button, a") === box;
+    });
+  });
+
+test.describe("on a touch screen", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("a small row's touch target takes no press from a row that opens next to it, nor from a link after it, open or closed", async ({
+    page,
+  }) => {
+    await openExample(page, "trace", "small-rows");
+    // A line that is a link, after the second row, as a product writes one: the trace's own line
+    // inside a link.
+    await page.evaluate(() => {
+      const rows = document.querySelectorAll("[data-slot=trace-collapsible]");
+      const line = [
+        ...document.querySelectorAll("[data-slot=trace-line]"),
+      ].find((each) => each.textContent?.startsWith("Wrote the answer"));
+      const last = rows.item(1);
+      if (line === undefined) {
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = "#price-list";
+      link.dataset.testid = "link";
+      link.style.display = "block";
+      const copy = line.cloneNode(true);
+      if (copy instanceof HTMLElement) {
+        copy
+          .querySelector("[data-slot=trace-title]")
+          ?.replaceChildren("Opened the price list");
+        link.append(copy);
+      }
+      last.after(link);
+    });
+    // Each row one line high, so each one's target reaches past it.
+    const heights = await page
+      .locator("[data-slot=trace-collapsible-trigger]")
+      .evaluateAll((triggers) =>
+        triggers.map((each) => Math.round(each.getBoundingClientRect().height))
+      );
+    expect(Math.max(...heights)).toBeLessThan(24);
+    expect(await fingersLand(page)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    await page.getByRole("button", { name: /Looked at 3 sources/u }).click();
+    await expect(page.getByText("Searched the web")).toBeVisible();
+    expect(await fingersLand(page)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  test("a small row alone in its trace leaves the presses of a link a gap under it to the link, open or closed", async ({
+    page,
+  }) => {
+    await openExample(page, "trace", "small-alone");
+    expect(await fingersLand(page)).toStrictEqual([true, true]);
+    await page.getByRole("button", { name: /Read 2 files/u }).click();
+    await expect(page.getByText("Read pricing-2026.pdf")).toBeVisible();
+    expect(await fingersLand(page)).toStrictEqual([true, true]);
+  });
+});

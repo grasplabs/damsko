@@ -44,6 +44,12 @@ In a narrow place a long value wraps. With `truncate` on the trigger it stays on
 
 <Stage path="select/truncate" label="On one line" />
 
+## Among a bar's tools
+
+A select that shows only its value among a bar's tools takes `tooltip`: what it chooses, under a resting pointer and on keyboard focus, as a Button's. Words that are its `aria-label` are shown and not read again. A disabled select can't be reached by the keyboard, so say why it is disabled in the field's description, never in a tooltip.
+
+<Stage path="select/tooltip" label="Among a bar's tools" />
+
 ## States
 
 Wrong, disabled with why, and read only, which shows its value but does not open.
@@ -228,6 +234,11 @@ Hover and keyboard focus are forced from its own CSS; the rest are props.
   title="Behaviour"
   rows={[
     {
+      group: "Tooltip",
+      key: "Shown",
+      value: "Under a resting pointer and on keyboard focus, as a Button's",
+    },
+    {
       group: "Keyboard",
       key: "Closed",
       value:
@@ -281,6 +292,12 @@ Hover and keyboard focus are forced from its own CSS; the rest are props.
 <Rows
   title="Accessibility"
   rows={[
+    {
+      key: "Tooltip",
+      value:
+        "Words that repeat its name are shown only; other words describe it",
+      note: "not for a disabled select: the keyboard can't reach it",
+    },
     {
       key: "Role",
       value: "`combobox` that opens a `listbox` of `option`s",
