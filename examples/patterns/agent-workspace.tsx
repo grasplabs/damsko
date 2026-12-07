@@ -269,7 +269,7 @@ const AgentWorkspace = () => {
   const [count, setCount] = useState(0);
   const [decision, setDecision] = useState<boolean | undefined>();
   // The panel keeps one state beside the page and one for its sheet on a narrow window.
-  const [panelOpen, setPanelOpen] = useState<boolean | undefined>(undefined);
+  const [panelOpen, setPanelOpen] = useState(true);
   const [panelOpenMobile, setPanelOpenMobile] = useState(false);
   // Search chats, and the chat it last opened: its name stands in the crumbs.
   const [searching, setSearching] = useState(false);

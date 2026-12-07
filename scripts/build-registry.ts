@@ -80,7 +80,7 @@ const sharedItems = [
     folder: "src/hooks",
     title: "Hooks",
     description:
-      "The hooks the components share: an action's states, copying, a long run, which edges of a scroller have more beyond them, and the narrow window with the sheets that belong to it.",
+      "The hooks the components share: an action's states, copying, a long run, which edges of a scroller have more beyond them, an open state a caller may keep, and the narrow window with the sheets that belong to it.",
   },
   {
     name: "tokens",

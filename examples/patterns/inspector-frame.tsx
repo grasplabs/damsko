@@ -520,7 +520,7 @@ export function InspectorFrame({
   inspector,
 }: InspectorFrameProps) {
   const [toast] = useState(() => createToaster());
-  const [panelOpen, setPanelOpen] = useState<boolean | undefined>(undefined);
+  const [panelOpen, setPanelOpen] = useState(true);
   useEffect(() => () => toast.dismiss(), [toast]);
   return (
     <div {...stylex.props(layout.window)}>

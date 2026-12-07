@@ -46,13 +46,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { renderElement } from "@ui-sdk/react/primitive";
 import { useShortcut, useShortcutHint } from "@ui-sdk/react/shortcuts";
-import {
-  createContext,
-  Fragment,
-  use,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { createContext, Fragment, use, useSyncExternalStore } from "react";
 import type { ReactElement, ReactNode, Ref } from "react";
 
 import { alertVars } from "../../components/alert.stylex";
@@ -90,6 +84,7 @@ import {
   sidebarWrapperMarker,
 } from "../../components/sidebar.stylex";
 import { Skeleton } from "../../components/skeleton";
+import { useHeld } from "../../hooks/use-held";
 import { useClosesWhenWide } from "../../hooks/use-narrow-window";
 import { useI18n } from "../../lib/i18n";
 import { Icon, PanelRightIcon, SearchIcon, XIcon } from "../../lib/icons";
@@ -779,21 +774,17 @@ const ShellPage = ({
 }: ShellPageProps) => {
   const words = useI18n().appShell;
   const { isMobile } = useSidebar();
-  const [own, setOwn] = useState<boolean>();
-  const [ownMobile, setOwnMobile] = useState<boolean>();
   const hasPanel = panel !== undefined && panel !== null && panel !== false;
-  const open = hasPanel && (panelOpen ?? own ?? true);
-  const openMobile = hasPanel && (panelOpenMobile ?? ownMobile ?? false);
-  const setOpen = (next: boolean) => {
-    setOwn(next);
-    onPanelOpenChange?.(next);
-  };
-  const setOpenMobile = (next: boolean) => {
-    setOwnMobile(next);
-    onPanelOpenMobileChange?.(next);
-  };
+  const [held, setOpen] = useHeld(panelOpen, true, onPanelOpenChange);
+  const [heldMobile, setOpenMobile, openMobileNow] = useHeld(
+    panelOpenMobile,
+    false,
+    onPanelOpenMobileChange
+  );
+  const open = hasPanel && held;
+  const openMobile = hasPanel && heldMobile;
   useClosesWhenWide(
-    () => openMobile,
+    () => hasPanel && openMobileNow(),
     () => {
       setOpenMobile(false);
     }
