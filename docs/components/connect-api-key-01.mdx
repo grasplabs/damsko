@@ -1,6 +1,6 @@
 ---
 title: Connect API key
-description: Choose a service, paste its key, and see it connect, in one card with no dialog.
+description: Choose a service, paste its key, and see it connect, in one place with no dialog.
 ---
 
 <Head
@@ -15,17 +15,25 @@ A block is a ready-made composition of components that a product installs, then 
 
 ## Choose, paste, connect
 
-Under one line that opens the card, the providers stand as tiles, as many in a row as fit, each with its region's mark (a flag, the product's own) and name; the chosen one becomes a row with Change, then its key. A provider with `address` is a quiet line under the tiles (`addressLabel` its words) and asks for its address first.
+Under one line that opens it, the providers stand as tiles, as many in a row as fit, each with its region's mark (a flag, the product's own) and name. `columns` (2 or 3) stands at most so many a row, so four stand two and two, not three and one: so many wherever its width holds them at a tile's least width, fewer where it doesn't, one a row on a phone. The chosen one becomes a row with Change, then its key, with Connect inside the key's field at its end. Change goes back to every provider, while a key is replaced too, so another can be chosen. A provider with `address` is a quiet line under the tiles (`addressLabel` its words) and asks for its address first.
+
+It draws no card of its own: the page sets it in one, a Card with its title, as here. `aria-label` names its list of providers.
 
 <Stage path="connect-api-key-01/basic" label="Choose, paste, connect" />
 
 ## A refused key
 
-`onConnect` throws an Error with the service's reason: it stands under the key, and the key is cleared, as a secret that did not work is not kept. Connect says Not connected for a moment, then takes the key put right.
+`onConnect` throws an Error with the service's reason: it stands under the key, and the key is cleared, as a secret that did not work is not kept. Not connected is said, and Connect takes the key put right.
 
 ## Once connected
 
-`connected` holds the provider and its key's last four, never the key. The card shows them with where it runs, Replace key, and Disconnect in the row's menu, which asks first and names what is lost (`disconnectDetail`).
+`connected` holds the provider and its key's last four, never the key. Its row shows them with where it runs, Replace key, and Disconnect in the row's menu, which asks first and names what is lost (`disconnectDetail`).
+
+## On a page of its own
+
+On a step of a setup, whose own title already says what a card's would, it stands on the page itself. A page that says every error in one place of its own takes a refusal's reason through `onRefused`, and nothing stands under the key; the block says only Not connected, so the page's place for errors is a live region (an Alert), which the page clears on the next attempt. `formId` gives the key form an id, so the page's own Continue (`form` set to it) sends the key too.
+
+<Stage path="connect-api-key-01/setup" label="On a page of its own" />
 
 <Part title="Using it" />
 
@@ -34,8 +42,8 @@ Under one line that opens the card, the providers stand as tiles, as many in a r
 <Intent
   of="connect-api-key-01"
   always={[
-    "One card for the whole connection: the choice, the key and the connected row, with no dialog.",
-    "The service's own words for a refused key, under the key.",
+    "One place for the whole connection: the choice, the key and the connected row, with no dialog; in a card of the page's, or on a setup's page.",
+    "The service's own words for a refused key, under the key, or where the page says its errors.",
     "Disconnect behind a question that names the service and what is lost.",
   ]}
   never={[
@@ -51,6 +59,12 @@ Under one line that opens the card, the providers stand as tiles, as many in a r
   rows={[
     {
       group: "Choose",
+      key: "Tiles",
+      value:
+        "As many a row as fit, each at least {connect-tile}; with `columns`, at most 2 or 3, by its own width",
+    },
+    {
+      group: "Choose",
       key: "A tile",
       value:
         "The tiles give way to its row with Change; the focus goes to its first field",
@@ -59,19 +73,19 @@ Under one line that opens the card, the providers stand as tiles, as many in a r
       group: "Choose",
       key: "Change",
       value:
-        "Back to the tiles, the focus on the tile it came from; while replacing a key, back to Replace key",
+        "Back to every provider, the focus on the tile it came from, while replacing a key too",
     },
     {
       group: "Key",
       key: "Field",
       value:
-        "A SecretInput: masked, kept from password managers and agents, pasted whole",
+        "A SecretInput: masked, kept from password managers and agents, pasted whole; Connect inside it, at its end",
     },
     {
       group: "Key",
       key: "Connect",
       value:
-        "Connecting while `onConnect` works, then Connected; a refusal says Not connected, its reason under the key, the key cleared and focused",
+        "Working while `onConnect` works, Connecting and Connected said; a refusal says Not connected, its reason under the key (or to `onRefused`), the key cleared and focused",
     },
     {
       group: "Connected",
