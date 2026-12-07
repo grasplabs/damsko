@@ -274,7 +274,7 @@ const describedAs = (error: boolean) =>
   `PDF, up to 10 MB each Signed copies only.${error ? " Add the signed copy." : ""}`;
 
 for (const { label, error } of inFields) {
-  test(`in a Field (${label}), Choose files is named by the field's label and described by its limits, its words${error ? " and its error" : ""}; the label opens the picker`, async ({
+  test(`in a Field (${label}), Choose files is named by the field's label and described by ${error ? "its limits, its words and its error" : "its limits and its words"}; the label opens the picker`, async ({
     page,
   }) => {
     await openExample(page, "file-upload", "field-script");
@@ -299,7 +299,7 @@ test.describe("before the script runs", () => {
   test.use({ javaScriptEnabled: false });
 
   for (const [index, { label, error }] of inFields.entries()) {
-    test(`in a Field (${label}), the browser's own input is named by the field's label and described by its limits, its words${error ? " and its error" : ""}; the label opens its picker`, async ({
+    test(`in a Field (${label}), the browser's own input is named by the field's label and described by ${error ? "its limits, its words and its error" : "its limits and its words"}; the label opens its picker`, async ({
       page,
     }) => {
       await page.goto(
@@ -318,4 +318,15 @@ test.describe("before the script runs", () => {
       expect(chooser.isMultiple()).toBe(true);
     });
   }
+
+  test("in a Field out of use, the browser's own input is out of use", async ({
+    page,
+  }) => {
+    await page.goto(
+      new URL("/examples/file-upload/field-script", process.env.BASE_URL).href
+    );
+    await expect(
+      page.locator("[data-slot=file-upload-input]").nth(inFields.length)
+    ).toBeDisabled();
+  });
 });
