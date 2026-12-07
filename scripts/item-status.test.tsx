@@ -50,3 +50,66 @@ describe("a complete row's status in words", () => {
     }).toStrictEqual({ pressed: true, said: true });
   });
 });
+
+/** The words said after the title, or undefined when nothing follows it. */
+const saidAfter = (markup: string): string | undefined =>
+  /Slack<span[^>]*>, (?<words>[^<]*)<\/span>/u.exec(
+    markup.replaceAll("<!-- -->", "")
+  )?.groups?.words;
+
+const drawWith = (
+  props: {
+    status?: "complete";
+    statusText?: string;
+    href?: string;
+    onClick?: () => null;
+    "aria-pressed"?: boolean;
+  } = {}
+) =>
+  saidAfter(
+    renderToStaticMarkup(
+      <Item {...props}>
+        <ItemContent>
+          <ItemTitle>Slack</ItemTitle>
+        </ItemContent>
+      </Item>
+    )
+  );
+
+const button = { onClick: () => null };
+
+describe("a complete row's own status word (statusText)", () => {
+  test.each([
+    ["a plain row", {}],
+    ["a link", { href: "#slack" }],
+    ["a button", button],
+    ["a toggle button that is on", { ...button, "aria-pressed": true }],
+    ["a toggle button that is off", { ...button, "aria-pressed": false }],
+  ])("%s says it in place of the generic word", (_, props) => {
+    expect(
+      drawWith({ status: "complete", statusText: "connected", ...props })
+    ).toBe("connected");
+  });
+
+  test("with no status nothing is said, whatever the word", () => {
+    expect(drawWith({ statusText: "connected" })).toBeUndefined();
+  });
+
+  test.each([
+    ["empty", ""],
+    ["only spaces", "   "],
+  ])(
+    "%s words are none: a row says the generic word, a toggle that is on nothing",
+    (_, statusText) => {
+      expect({
+        plain: drawWith({ status: "complete", statusText }),
+        toggle: drawWith({
+          status: "complete",
+          statusText,
+          ...button,
+          "aria-pressed": true,
+        }),
+      }).toStrictEqual({ plain: "done", toggle: undefined });
+    }
+  );
+});

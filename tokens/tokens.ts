@@ -3881,6 +3881,12 @@ export const groups: TokenGroup[] = [
             use: "The narrowest a tile in an ItemGrid stands before its row takes one fewer: as many per row as fit.",
           },
           {
+            name: "item-grid-tile-sm",
+            category: "size",
+            value: "12rem",
+            use: 'The narrowest a small tile in an ItemGrid stands (`tileSize="sm"`): three in a row in a 40rem column.',
+          },
+          {
             name: "connect-tile",
             category: "size",
             value: "11rem",

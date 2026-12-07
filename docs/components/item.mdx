@@ -116,6 +116,12 @@ Before the data, `loading` keeps every row's boxes: each part given empty waits 
 
 <Stage path="item/columns" label="So many tiles a row" />
 
+## Small tiles in a narrow column
+
+`tileSize="sm"` lets a tile stand at 12rem (`item-grid-tile-sm`) in place of 15rem, for short tiles, a mark and a name, in a narrow column. With `columns={3}` nine sources stand three a row in a 40rem column, where tiles at the default width would stand two. It still goes by the grid's own width: two a row from about 400px, one on a phone.
+
+<Stage path="item/tile-size" label="Small tiles in a narrow column" />
+
 ## Complete
 
 `status="complete"`, in Stepper's words, marks a thing done or a choice taken: its edge in the success colour with a soft glow inside it, so nothing reaches onto a neighbour. A screen reader hears "done" after its title, in the I18nProvider's words (`item.states.complete`). `ItemStatusMark` draws a check where you put it, so the row says it by more than colour; it draws nothing while the row is not complete.
@@ -127,6 +133,12 @@ Before the data, `loading` keeps every row's boxes: each part given empty waits 
 A row that is a button (`onClick`) and turns something on and off takes `aria-pressed`, said as a toggle button's state. Complete while on, it says nothing more after its title: the pressed state says it.
 
 <Stage path="item/pressed" live label="Turning on and off" />
+
+## A word of its own
+
+`statusText` gives the row's own word for its status ("connected", "requested"), said after its title in place of "done". Unlike "done", it is said on a toggle button that is on too ("Dropbox, requested", pressed), since it says more than the pressed state does. It is never shown, and not said without a `status`.
+
+<Stage path="item/status-text" live label="A word of its own" />
 
 ## Sizes
 
@@ -281,7 +293,7 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
       group: "Group",
       key: "Tiles",
       value: "{space-3} apart, each at least {item-grid-tile}",
-      note: "`columns`: at most 2, 3 or 4 a row, by the grid's own width",
+      note: '`tileSize="sm"`: {item-grid-tile-sm}; `columns`: at most 2, 3 or 4 a row, by the grid\'s own width',
     },
     {
       group: "Group",
@@ -356,7 +368,7 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     {
       key: "Complete",
       value:
-        'Said after the title ("done", I18nProvider `item.states.complete`); not on a toggle button, whose `aria-pressed` says it',
+        'Said after the title ("done", I18nProvider `item.states.complete`); not on a toggle button that is on, whose `aria-pressed` says it. `statusText` is said in its place, on a toggle button that is on too',
       note: "the edge, the glow and ItemStatusMark are hidden from screen readers",
     },
     {
