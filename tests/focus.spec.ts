@@ -6,7 +6,13 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { componentExamples, hasFocusRing, openExample } from "./example.ts";
+import {
+  componentExamples,
+  hasFocusRing,
+  openExample,
+  openExampleAsleep,
+  tab,
+} from "./example.ts";
 
 /**
  * The focused element's name, and whether its drawing changes when it loses focus: the outline,
@@ -124,4 +130,43 @@ test("a click on a button shows no ring, the keyboard's focus does", async ({
   const button = page.getByRole("button", { name: "Save changes" });
   await button.click();
   expect(await hasFocusRing(button)).toBe(false);
+});
+
+test("focus the keyboard gave before the page woke stays the keyboard's when it moves on to the control that takes its place: its ring shows", async ({
+  page,
+  browserName,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "basic");
+  // Until the script runs, the control is the browser's own file input.
+  const control = page.getByRole("button", { name: /^Change/u });
+  await expect(control).toBeAttached();
+  await page.keyboard.press(tab(browserName));
+  await expect(control).toBeFocused();
+  await wake();
+  // The live button took its place, and the focus with it, moved by code: still the keyboard's.
+  await expect(control).toHaveJSProperty("type", "button");
+  await expect(control).toBeFocused();
+  await expect(control).not.toHaveAttribute("data-focus-pointer");
+  await expect(control).not.toHaveCSS("outline-style", "none");
+});
+
+test("focus the page gave itself as it loaded (autofocus) is no keyboard's: moved on by code, it shows no ring", async ({
+  page,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "basic");
+  const control = page.getByRole("button", { name: /^Change/u });
+  await expect(control).toBeAttached();
+  // The browser's own file input, focused by the page itself, with no key pressed.
+  await control.evaluate((input) => {
+    input.setAttribute("autofocus", "");
+    if (input instanceof HTMLElement) {
+      input.focus();
+    }
+  });
+  await expect(control).toBeFocused();
+  await wake();
+  await expect(control).toHaveJSProperty("type", "button");
+  await expect(control).toBeFocused();
+  await expect(control).toHaveAttribute("data-focus-pointer");
+  await expect(control).toHaveCSS("outline-style", "none");
 });
