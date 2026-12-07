@@ -72,8 +72,11 @@ export interface AlertDialogProps extends Omit<RootProps, "children"> {
   /** The trigger and the content. */
   children: ReactNode;
   /**
-   * Open now. Pass it with `onOpenChange` to open and close it yourself. It may be mounted only
-   * while open: focus still goes back to what opened it.
+   * Open now. Pass it with `onOpenChange` to open and close it yourself, and keep the
+   * content drawn under it, so focus goes back to what opened it, or to its neighbour when the
+   * answer takes that away. Content drawn only while open falls to the page when the answer
+   * replaces the opener's container (an emptied list's empty state): name the place with
+   * `finalFocus` on AlertDialogContent there.
    */
   open?: boolean;
   /**

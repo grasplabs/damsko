@@ -115,7 +115,16 @@ export default function MembersTeams({
 }) {
   const [toast] = useState(() => createToaster());
   const [list, setList] = useState(initial);
-  const [open, setOpen] = useState<TeamValue | null>(null);
+  // The team asked about stays after its dialog closes, so the closing panel keeps its name;
+  // `open` says whether it is open now, and `opened` counts the openings.
+  const [shown, setShown] = useState<TeamValue | null>(null);
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(0);
+  const openTeam = (team: TeamValue) => {
+    setOpened((was) => was + 1);
+    setShown(team);
+    setOpen(true);
+  };
   const remove = (team: TeamValue) => {
     const before = list;
     setList(list.filter((each) => each.id !== team.id));
@@ -148,7 +157,7 @@ export default function MembersTeams({
                     members: [],
                   };
                   setList([...list, team]);
-                  setOpen(team);
+                  openTeam(team);
                 }}
               >
                 <Icon icon={PlusIcon} />
@@ -167,7 +176,7 @@ export default function MembersTeams({
                       <button
                         type="button"
                         onClick={() => {
-                          setOpen(team);
+                          openTeam(team);
                         }}
                         {...stylex.props(layout.open, focusRing)}
                       >
@@ -202,7 +211,7 @@ export default function MembersTeams({
                           <DropdownMenuItem
                             icon={PencilIcon}
                             onSelect={() => {
-                              setOpen(team);
+                              openTeam(team);
                             }}
                           >
                             Rename
@@ -226,20 +235,22 @@ export default function MembersTeams({
           </CardContent>
         </Card>
       </section>
-      {/* A new dialog for each team opened, so it starts from that team's name and people. */}
+      {/* A new dialog for each opening, so it starts from that team's name and people; between
+          openings it stays drawn, closed, and focus has where to go back to. */}
       <TeamDialog
-        key={open?.id ?? "closed"}
-        team={open}
+        key={opened}
+        team={shown}
+        open={open}
         everyone={everyone}
         failSave={failSave}
         onClose={() => {
-          setOpen(null);
+          setOpen(false);
         }}
         onSave={(saved) => {
           setList((all) =>
             all.map((each) => (each.id === saved.id ? saved : each))
           );
-          setOpen(null);
+          setOpen(false);
           toast(`${saved.name} saved`);
         }}
       />

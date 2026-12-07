@@ -445,8 +445,8 @@ const DialogAnswer = ({
 );
 
 /**
- * A dialog an inspector opens from its state, with no trigger of its own: drawn while `open`, and
- * focus goes back to what opened it when it closes (the Dialog sees to that). With no `actions`,
+ * A dialog an inspector opens from its state, with no trigger of its own: always drawn, with its
+ * content under `open`, so focus goes back to what opened it when it closes (the Dialog sees to that). With no `actions`,
  * Done alone closes it; with them, Cancel stands before them unless `cancel` is false.
  */
 export const InspectorDialog = ({

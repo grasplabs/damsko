@@ -306,3 +306,17 @@ test("an agent hears a failed action in its words, and the drawer stays open", a
     drawer.getByRole("button", { name: "Could not send" })
   ).toBeVisible();
 });
+
+test("when its yes empties a list, focus goes to the empty state's button drawn in the list's place", async ({
+  page,
+}) => {
+  await openExample(page, "drawer", "empties");
+  await page.getByRole("button", { name: "Delete Quarterly summary" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await panel
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
+});

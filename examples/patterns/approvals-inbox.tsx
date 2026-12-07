@@ -475,6 +475,8 @@ export default function ApprovalsInbox({
   });
   const [chosen, setChosen] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
+  // The request a narrow screen's Sheet shows: kept after it closes, so the closing panel keeps it.
+  const [sheetId, setSheetId] = useState<string | null>(null);
   // The first look loads, then the requests fade in where the placeholders stood.
   const [loaded, setLoaded] = useState(state === "failed");
   const [failed, setFailed] = useState(state === "failed");
@@ -550,6 +552,7 @@ export default function ApprovalsInbox({
   const counts = countsOf(items);
   const known = loaded && !failed;
   const open = items.find((item) => item.id === openId) ?? null;
+  const inSheet = items.find((item) => item.id === sheetId) ?? null;
   const back = () => backFrom(opener.current, screen.current);
 
   /** Closes the request beside the table; focus goes back to the row's Open button. */
@@ -717,6 +720,7 @@ export default function ApprovalsInbox({
               onClick={(event) => {
                 opener.current = event.currentTarget;
                 setOpenId(item.id);
+                setSheetId(item.id);
               }}
             >
               <Icon icon={ChevronRightIcon} />
@@ -834,9 +838,11 @@ export default function ApprovalsInbox({
           </TabsContent>
         ))}
       </Tabs>
-      {!wide && request !== null && open !== null && (
+      {/* Drawn whenever the screen is narrow, with its content under `open`; it shows the last
+          request opened, so the closing panel keeps it. */}
+      {!wide && (
         <Sheet
-          open
+          open={open !== null}
           onOpenChange={(next) => {
             if (!next) {
               setOpenId(null);
@@ -846,9 +852,17 @@ export default function ApprovalsInbox({
         >
           <SheetContent size="lg">
             <SheetHeader>
-              <SheetTitle>{open.agent}</SheetTitle>
+              <SheetTitle>{inSheet?.agent}</SheetTitle>
             </SheetHeader>
-            <SheetBody>{request}</SheetBody>
+            <SheetBody>
+              {inSheet !== null && (
+                <RequestView
+                  key={inSheet.id}
+                  open={inSheet}
+                  answers={{ approve, undo, decline, askFirst }}
+                />
+              )}
+            </SheetBody>
           </SheetContent>
         </Sheet>
       )}

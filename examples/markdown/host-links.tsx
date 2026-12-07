@@ -102,7 +102,10 @@ const citation = (link: MarkdownLink) => {
 };
 
 export default function MarkdownHostLinks() {
-  const [leaving, setLeaving] = useState<string | null>(null);
+  // The address asked about stays after the answer, so the closing panel keeps it; `open` says
+  // whether it is asked now.
+  const [leaving, setLeaving] = useState("");
+  const [open, setOpen] = useState(false);
   const renderLink = (link: MarkdownLink) => {
     if (link.type === "image") {
       return undefined;
@@ -114,6 +117,7 @@ export default function MarkdownHostLinks() {
           {...stylex.props(styles.asking, focusRingText)}
           onClick={() => {
             setLeaving(link.href);
+            setOpen(true);
           }}
         >
           {link.children}
@@ -135,10 +139,10 @@ export default function MarkdownHostLinks() {
         <Markdown renderLink={renderLink}>{answer}</Markdown>
       </div>
       <Dialog
-        open={leaving !== null}
+        open={open}
         onOpenChange={(next) => {
           if (!next) {
-            setLeaving(null);
+            setOpen(false);
           }
         }}
       >
@@ -153,10 +157,8 @@ export default function MarkdownHostLinks() {
             <DialogClose>Cancel</DialogClose>
             <Button
               onClick={() => {
-                if (leaving !== null) {
-                  window.open(leaving, "_blank", "noopener,noreferrer");
-                }
-                setLeaving(null);
+                window.open(leaving, "_blank", "noopener,noreferrer");
+                setOpen(false);
               }}
             >
               Open

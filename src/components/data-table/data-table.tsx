@@ -2702,51 +2702,56 @@ const Body = <Row extends RowData>({ ctx }: { ctx: Ctx<Row> }) => {
   );
 };
 
+/** A grave action the bar asks about, and how many rows it is asked of. */
+interface Asking {
+  action: DataTableAction;
+  count: number;
+}
+
 /** The Alert dialog a grave action asks in before it is done to the selected rows. */
 const Confirm = <Row extends RowData>({
-  ctx: { model, words, unit },
+  ctx: { words, unit },
   asking,
+  open,
   onAnswer,
 }: {
   ctx: Ctx<Row>;
-  asking: DataTableAction | null;
+  /** What is asked, and of how many rows: kept after the answer, so the closing panel keeps its words. */
+  asking: Asking | null;
+  /** Whether it is asked now. Its content stays drawn under it, so focus has a place to go back to. */
+  open: boolean;
   onAnswer: (yes: boolean) => void;
 }) => {
-  const count = model.own.selected.length;
+  const count = asking?.count ?? 0;
   const question =
-    typeof asking?.confirm === "function"
-      ? asking.confirm(count)
-      : asking?.confirm;
+    typeof asking?.action.confirm === "function"
+      ? asking.action.confirm(count)
+      : asking?.action.confirm;
+  const label = asking?.action.label ?? "";
   return (
     <AlertDialog
-      open={asking !== null}
+      open={open}
       onOpenChange={(next, details) => {
         if (!next) {
           onAnswer(details.returnValue === "confirm");
         }
       }}
     >
-      {asking !== null && (
-        <AlertDialogContent>
-          <AlertDialogTitle>
-            {question?.title ??
-              words.confirm(
-                asking.label,
-                count,
-                count === 1 ? unit.one : unit.other
-              )}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {question?.description ?? words.confirmDetail}
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{words.cancel}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" value="confirm">
-              {asking.label}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      )}
+      <AlertDialogContent>
+        <AlertDialogTitle>
+          {question?.title ??
+            words.confirm(label, count, count === 1 ? unit.one : unit.other)}
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          {question?.description ?? words.confirmDetail}
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{words.cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" value="confirm">
+            {label}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
     </AlertDialog>
   );
 };
@@ -2820,7 +2825,8 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
       action.onSelect();
     },
   };
-  const [asking, setAsking] = useState<DataTableAction | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
   const { kept, arrived } = useLoading(holder, props.loading === true);
   useView(view);
   const endRef = useEnd(view);
@@ -2915,7 +2921,8 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
               onAct={handleAct}
               onAsk={(action) => {
                 back.current = focused();
-                setAsking(action);
+                setAsking({ action, count: model.own.selected.length });
+                setAskOpen(true);
               }}
               onExport={handleExport}
             />
@@ -2968,13 +2975,14 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
           <Confirm
             ctx={ctx}
             asking={asking}
+            open={askOpen}
             onAnswer={(yes) => {
               if (yes && asking !== null) {
-                handleAct(asking);
+                handleAct(asking.action);
               }
               // Cancelled: focus goes back to the button that asked.
               settle.current = true;
-              setAsking(null);
+              setAskOpen(false);
             }}
           />
         </>

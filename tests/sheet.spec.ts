@@ -329,3 +329,17 @@ test("on a phone its footer's buttons share the line", async ({ page }) => {
   expect(Math.abs((close?.width ?? 0) - (archive?.width ?? 0))).toBeLessThan(2);
   expect((close?.width ?? 0) + (archive?.width ?? 0)).toBeGreaterThan(300);
 });
+
+test("when its yes empties a list, focus goes to the empty state's button drawn in the list's place", async ({
+  page,
+}) => {
+  await openExample(page, "sheet", "empties");
+  await page.getByRole("button", { name: "Delete Quarterly summary" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await panel
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
+});
