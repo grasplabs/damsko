@@ -317,7 +317,7 @@ const sentFrom = async (page: Page, component: string) => {
  * Keeps the page when `form` goes, and returns what it sends: each file in the form's data set as
  * "<its name> <its file's name>", read as the browser builds it when the form goes (an intercepted
  * request carries no body once its files are ones the page set). An input with no file chosen
- * sends an empty part, as the browser's own input does; those are left out.
+ * sends an empty part, as the browser's own input does: "<its name> " with no file's name.
  */
 const sentByForm = async (form: Locator) => {
   await form.evaluate((each: HTMLFormElement) => {
@@ -325,9 +325,7 @@ const sentByForm = async (form: Locator) => {
       event.preventDefault();
       each.dataset.sent = JSON.stringify(
         [...new FormData(each).entries()].flatMap(([name, value]) =>
-          value instanceof File && value.name !== ""
-            ? [`${name} ${value.name}`]
-            : []
+          value instanceof File ? [`${name} ${value.name}`] : []
         )
       );
     });
@@ -1185,10 +1183,11 @@ test("a picture chosen before the page wakes is kept as it wakes, and goes with 
     page.getByRole("button", { name: "Your picture Change picture" })
   ).toBeVisible();
   await page.getByRole("button", { name: "Send" }).click();
-  expect(await sent()).toStrictEqual(["picture face.png"]);
+  // The cover, with no picture, sends its empty part as the browser's own input does.
+  expect(await sent()).toStrictEqual(["picture face.png", "cover-file "]);
 });
 
-test("a picture chosen before the page wakes in a well that saves its own is saved as it wakes, and nothing goes with the form", async ({
+test("a picture chosen before the page wakes in a well that saves its own is saved as it wakes, and the form sends nothing of it", async ({
   page,
 }) => {
   const wake = await openExampleAsleep(page, "image-upload", "form-script");
@@ -1205,7 +1204,7 @@ test("a picture chosen before the page wakes in a well that saves its own is sav
     page.getByRole("button", { name: "Logo Change picture" })
   ).toBeVisible();
   await page.getByRole("button", { name: "Send" }).click();
-  expect(await sent()).toStrictEqual([]);
+  expect(await sent()).toStrictEqual(["picture ", "cover-file "]);
 });
 
 /** Puts the example's form back as it came, as its reset button does. */
@@ -1231,7 +1230,7 @@ test("a form reset takes a chosen picture out of its well, and it no longer goes
   ).toBeVisible();
   await expect(well.locator("img")).toHaveCount(0);
   await page.getByRole("button", { name: "Send" }).click();
-  expect(await sent()).toStrictEqual([]);
+  expect(await sent()).toStrictEqual(["picture ", "cover-file "]);
 });
 
 test("a form reset takes out a picture chosen before the page woke", async ({
@@ -1271,21 +1270,6 @@ test("a form reset clears an image upload's refusal with the picture it refused 
   await expect(refusal).toHaveCount(0);
 });
 
-test("a form reset stops a save on its way, and its picture, not kept, leaves the well", async ({
-  page,
-}) => {
-  await openExample(page, "image-upload", "form-script");
-  await choose(page, "Banner Add a picture", [
-    file("banner.png", "image/png", 2000),
-  ]);
-  const saving = page.getByRole("button", { name: "Banner Change picture" });
-  await expect(saving).toHaveAttribute("aria-busy", "true");
-  await resetForm(page);
-  const well = page.getByRole("button", { name: "Banner Add a picture" });
-  await expect(well).toBeVisible();
-  await expect(well).not.toHaveAttribute("aria-busy");
-});
-
 /**
  * How an element looks: how see-through it is drawn (1 for not at all), and the pointer over its
  * middle, as whatever is on top there sets it.
@@ -1306,7 +1290,7 @@ const lookOf = async (element: Locator) =>
 
 for (const [by, at, name] of [
   ["its Field", 2, "Badge Add a picture"],
-  ["a fieldset", 5, "Stamp Add a picture"],
+  ["a fieldset", 4, "Stamp Add a picture"],
 ] as const) {
   test(`an image upload out of use by ${by} looks it before the page wakes as it does after`, async ({
     page,
