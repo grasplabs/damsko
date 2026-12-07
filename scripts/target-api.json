@@ -512,6 +512,7 @@
     "src/components/theme-toggle.tsx": [
       "ThemeToggle",
       "ThemeToggleProps",
+      "ThemeToggleSize",
       "ThemeMode",
       "ThemeId",
       "Theme",
@@ -1587,7 +1588,8 @@
       "TraceDescriptionProps",
       "TraceCollapsibleProps",
       "TraceCollapsibleTriggerProps",
-      "TraceCollapsibleContentProps"
+      "TraceCollapsibleContentProps",
+      "TraceSize"
     ]
   },
   "app-shell-01": {
