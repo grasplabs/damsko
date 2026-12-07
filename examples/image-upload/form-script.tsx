@@ -20,11 +20,10 @@ const save = async () => {
 
 // A save still on its way: it ends only when it is stopped.
 const waits = async (_file: File, signal: AbortSignal) => {
-  const stopped = Promise.withResolvers<undefined>();
-  signal.addEventListener("abort", () => {
-    stopped.resolve(undefined);
+  await new Promise((resolve) => {
+    signal.addEventListener("abort", resolve);
   });
-  return await stopped.promise;
+  return undefined;
 };
 
 const layout = stylex.create({
