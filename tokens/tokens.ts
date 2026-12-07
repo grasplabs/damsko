@@ -1684,6 +1684,18 @@ export const groups: TokenGroup[] = [
             use: "A full dialog: a chart or a table opened in full, as wide as a page's column.",
           },
           {
+            name: "command-width-lg",
+            category: "size",
+            value: "40rem",
+            use: "A large command palette's width (CommandDialog `size=\"lg\"`): a picker that is a page's one question, wider than a dialog.",
+          },
+          {
+            name: "command-height-lg",
+            category: "size",
+            value: "32rem",
+            use: "A large command palette's height, fixed whatever its list shows, so the panel holds still while someone types; less when the window has less room.",
+          },
+          {
             name: "dialog-gutter",
             category: "size",
             value: "24px",
