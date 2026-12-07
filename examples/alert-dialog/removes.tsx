@@ -44,7 +44,10 @@ export default function AlertDialogRemoves() {
     "Supplier list",
     "Team survey",
   ]);
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <>
       <ul {...stylex.props(layout.list)}>
@@ -56,6 +59,8 @@ export default function AlertDialogRemoves() {
               variant="outline"
               onClick={() => {
                 setAsking(row);
+
+                setOpen(true);
               }}
             >
               Delete {row}
@@ -64,7 +69,7 @@ export default function AlertDialogRemoves() {
         ))}
       </ul>
       <AlertDialog
-        open={asking !== null}
+        open={open}
         onOpenChange={(next, details) => {
           if (next) {
             return;
@@ -72,25 +77,23 @@ export default function AlertDialogRemoves() {
           if (details.returnValue === "confirm") {
             setRows((now) => now.filter((row) => row !== asking));
           }
-          setAsking(null);
+          setOpen(false);
         }}
       >
-        {asking !== null && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete {asking}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                It goes for good, with its history.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep it</AlertDialogCancel>
-              <AlertDialogAction variant="destructive" value="confirm">
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {asking}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It goes for good, with its history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" value="confirm">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
       </AlertDialog>
     </>
   );

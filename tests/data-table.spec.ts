@@ -178,6 +178,45 @@ test("Archive is done at once and undone from its toast; Delete asks first and C
   ).toHaveCount(0);
 });
 
+test("a Delete confirmed by the keys gives focus to the head's checkbox, and to the filter once the table is empty, never the page", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "rows");
+  const table = page.getByRole("table", { name: "Reports" });
+  const bar = page.getByRole("group", { name: "With the chosen reports" });
+  const all = page.getByRole("checkbox", { name: "Choose every report shown" });
+  const confirmDelete = async () => {
+    await bar.getByRole("button", { name: "Delete" }).press("Enter");
+    const dialog = page.getByRole("alertdialog");
+    await dialog
+      .getByRole("button", { name: "Delete", exact: true })
+      .press("Enter");
+    await expect(dialog).toBeHidden();
+  };
+  await page
+    .getByRole("checkbox", { name: "Choose Supplier list for the spring" })
+    .press("Space");
+  await confirmDelete();
+  await expect(
+    names(table).filter({ hasText: "Supplier list for the spring" })
+  ).toHaveCount(0);
+  await expect(all).toBeFocused();
+  // Every report shown goes, a page at a time (6, then the last 2), until none is left.
+  for (const left of [2, 0]) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after the other
+    await all.press("Space");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await confirmDelete();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(names(table)).toHaveCount(left);
+  }
+  await expect(
+    page
+      .getByRole("group", { name: "Filter reports" })
+      .getByRole("combobox", { name: "Filter field" })
+  ).toBeFocused();
+});
+
 test("a row's toggle opens its summary under it and says so", async ({
   page,
 }) => {

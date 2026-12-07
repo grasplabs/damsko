@@ -14,42 +14,45 @@ import { useState } from "react";
 
 // For the spec only (tests/dialog.spec.ts), at /examples/dialog/by-prop;
 // not on the page. It is opened by `open`, with no trigger of its own: a plain button sets what
-// is asked, and the panel is drawn only while something is asked, so it leaves the page in the same
-// draw that closes it. When it closes, focus must go back to that button.
+// is asked, and its panel stays drawn under `open`, as every layer opened by `open` should.
+// When it closes, focus must go back to that button.
 export default function DialogByProp() {
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         variant="outline"
         onClick={() => {
           setAsking("Send the report?");
+
+          setOpen(true);
         }}
       >
         Ask
       </Button>
       <Dialog
-        open={asking !== null}
+        open={open}
         onOpenChange={(next) => {
           if (!next) {
-            setAsking(null);
+            setOpen(false);
           }
         }}
       >
-        {asking !== null && (
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{asking}</DialogTitle>
-              <DialogDescription>
-                Everyone on the team gets it by email.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <DialogClose>Not yet</DialogClose>
-              <DialogClose value="confirm">Send</DialogClose>
-            </DialogFooter>
-          </DialogContent>
-        )}
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{asking}</DialogTitle>
+            <DialogDescription>
+              Everyone on the team gets it by email.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose>Not yet</DialogClose>
+            <DialogClose value="confirm">Send</DialogClose>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </>
   );

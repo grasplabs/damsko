@@ -44,6 +44,12 @@ const forty: Person[] = Array.from({ length: 40 }, (_, at) => {
   };
 });
 
+const finance = {
+  id: "finance",
+  name: "Finance",
+  members: everyone.slice(0, 6).map((person) => person.email),
+};
+
 const states = [
   { value: "one", label: "One person" },
   { value: "forty", label: "Forty people, paged" },
@@ -57,12 +63,17 @@ const states = [
 // that fails and keeps its changes.
 export default function MembersStates() {
   const [state, setState] = useState("one");
+  // The failing team's dialog starts afresh each time its state is chosen.
+  const [fails, setFails] = useState(0);
   return (
     <div {...stylex.props(layout.stage)}>
       <Select
         items={states}
         value={state}
         onValueChange={(next) => {
+          if (next === "failed-save") {
+            setFails((was) => was + 1);
+          }
           setState(next ?? "one");
         }}
       >
@@ -82,21 +93,18 @@ export default function MembersStates() {
           initial={[{ id: "legal", name: "Legal", members: [] }, ...teams]}
         />
       )}
-      {state === "failed-save" && (
-        <TeamDialog
-          team={{
-            id: "finance",
-            name: "Finance",
-            members: everyone.slice(0, 6).map((person) => person.email),
-          }}
-          everyone={everyone}
-          failSave
-          onClose={() => {
-            setState("one");
-          }}
-          onSave={() => undefined}
-        />
-      )}
+      {/* Drawn in every state, with its content under `open`. */}
+      <TeamDialog
+        key={fails}
+        team={finance}
+        open={state === "failed-save"}
+        everyone={everyone}
+        failSave
+        onClose={() => {
+          setState("one");
+        }}
+        onSave={() => undefined}
+      />
     </div>
   );
 }

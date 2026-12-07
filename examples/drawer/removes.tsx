@@ -43,7 +43,10 @@ export default function DrawerRemoves() {
     "Supplier list",
     "Team survey",
   ]);
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <>
       <ul {...stylex.props(layout.list)}>
@@ -55,6 +58,8 @@ export default function DrawerRemoves() {
               variant="outline"
               onClick={() => {
                 setAsking(row);
+
+                setOpen(true);
               }}
             >
               Delete {row}
@@ -63,7 +68,7 @@ export default function DrawerRemoves() {
         ))}
       </ul>
       <Drawer
-        open={asking !== null}
+        open={open}
         onOpenChange={(next, details) => {
           if (next) {
             return;
@@ -71,25 +76,23 @@ export default function DrawerRemoves() {
           if (details.returnValue === "confirm") {
             setRows((now) => now.filter((row) => row !== asking));
           }
-          setAsking(null);
+          setOpen(false);
         }}
       >
-        {asking !== null && (
-          <DrawerContent>
-            <DrawerHeader>
-              <DrawerTitle>Delete {asking}?</DrawerTitle>
-              <DrawerDescription>
-                It goes for good, with its history.
-              </DrawerDescription>
-            </DrawerHeader>
-            <DrawerFooter>
-              <DrawerClose>Keep it</DrawerClose>
-              <DrawerClose variant="destructive" value="confirm">
-                Delete
-              </DrawerClose>
-            </DrawerFooter>
-          </DrawerContent>
-        )}
+        <DrawerContent>
+          <DrawerHeader>
+            <DrawerTitle>Delete {asking}?</DrawerTitle>
+            <DrawerDescription>
+              It goes for good, with its history.
+            </DrawerDescription>
+          </DrawerHeader>
+          <DrawerFooter>
+            <DrawerClose>Keep it</DrawerClose>
+            <DrawerClose variant="destructive" value="confirm">
+              Delete
+            </DrawerClose>
+          </DrawerFooter>
+        </DrawerContent>
       </Drawer>
     </>
   );

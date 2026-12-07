@@ -119,12 +119,17 @@ const ReportDialog = ({
   </InspectorDialog>
 );
 
-/** Change: the owner, chosen by name; Save keeps the choice. */
+/**
+ * Change: the owner, chosen by name; Save keeps the choice. Drawn anew for each opening (its `key`),
+ * so the choice starts from the owner now.
+ */
 const OwnerDialog = ({
+  open,
   owner,
   onSave,
   onClose,
 }: {
+  open: boolean;
   owner: string;
   onSave: (id: string) => void;
   onClose: () => void;
@@ -132,7 +137,7 @@ const OwnerDialog = ({
   const [chosen, setChosen] = useState<string | null>(owner);
   return (
     <InspectorDialog
-      open
+      open={open}
       onClose={onClose}
       title="Change the owner"
       description="The owner answers for the report and hears when it fails to refresh."
@@ -176,6 +181,9 @@ const OwnerDialog = ({
 function ReportInspector({ onClose, toast }: InspectorOptions) {
   const [reading, setReading] = useState(false);
   const [changing, setChanging] = useState(false);
+  // Each opening draws the owner's dialog anew, so it starts from the owner now; between openings
+  // it stays drawn, closed, and focus has where to go back to.
+  const [changes, setChanges] = useState(0);
   const [owner, setOwner] = useState("jonas");
   const people = useListRows({
     title: "People with access",
@@ -232,6 +240,7 @@ function ReportInspector({ onClose, toast }: InspectorOptions) {
                 variant="ghost"
                 size="xs"
                 onClick={() => {
+                  setChanges((was) => was + 1);
                   setChanging(true);
                 }}
               >
@@ -323,19 +332,19 @@ function ReportInspector({ onClose, toast }: InspectorOptions) {
           setReading(false);
         }}
       />
-      {changing && (
-        <OwnerDialog
-          owner={owner}
-          onClose={() => {
-            setChanging(false);
-          }}
-          onSave={(id) => {
-            setOwner(id);
-            const next = team.find((person) => person.id === id);
-            toast(`${next?.name ?? "The new owner"} owns the report now`);
-          }}
-        />
-      )}
+      <OwnerDialog
+        key={changes}
+        open={changing}
+        owner={owner}
+        onClose={() => {
+          setChanging(false);
+        }}
+        onSave={(id) => {
+          setOwner(id);
+          const next = team.find((person) => person.id === id);
+          toast(`${next?.name ?? "The new owner"} owns the report now`);
+        }}
+      />
     </>
   );
 }
