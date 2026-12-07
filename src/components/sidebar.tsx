@@ -75,6 +75,7 @@ import {
   Fragment,
   use,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -1252,11 +1253,26 @@ export const SidebarProvider = ({
       onOpenChange?.(now);
     }
   );
-  const [openMobile, setOpenMobile] = useHeld(
+  const [openMobile, setOpenMobile, openMobileNow] = useHeld(
     givenMobile,
     false,
     onOpenMobileChange
   );
+  // The sheet belongs to the narrow window: as the window widens past it the sheet closes, through
+  // its own setter, so a page keeping the state hears it, and it never opens again by itself when
+  // the window narrows. Turned within the narrow width, it stays as it is.
+  const leaveNarrow = useEffectEvent((event: MediaQueryListEvent) => {
+    if (!event.matches && openMobileNow()) {
+      setOpenMobile(false);
+    }
+  });
+  useEffect(() => {
+    const query = window.matchMedia(MOBILE);
+    query.addEventListener("change", leaveNarrow);
+    return () => {
+      query.removeEventListener("change", leaveNarrow);
+    };
+  }, []);
   const id = useId();
   const element = useRef<HTMLDivElement | null>(null);
 
