@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { openExample } from "./example.ts";
+import { openExample, tab } from "./example.ts";
 
 /** The list that is open: UI SDK keeps a hidden one in the page while closed. */
 const openList = (page: Page) =>
@@ -237,18 +237,21 @@ test.describe("with JavaScript off", () => {
   });
 });
 
-test("a select among a bar's tools says what it chooses in a tooltip, under a pointer and on keyboard focus", async ({
+test("a select among a bar's tools says what it chooses in a tooltip, under a pointer and on keyboard focus, and its name is said once", async ({
   page,
+  browserName,
 }) => {
   await openExample(page, "select", "tooltip");
   const zoom = page.getByRole("combobox", { name: "Zoom" });
   const tip = page.getByRole("tooltip", { name: "Zoom" });
+  // The tooltip's words are its name: shown, never read again as a description.
+  await expect(zoom).toHaveAccessibleDescription("");
   await zoom.hover();
   await expect(tip).toBeVisible();
   await page.mouse.move(0, 0);
   await expect(tip).toBeHidden();
   await page.getByRole("button", { name: "Zoom out" }).focus();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tab(browserName));
   await expect(zoom).toBeFocused();
   await expect(tip).toBeVisible();
   await page.keyboard.press("Enter");

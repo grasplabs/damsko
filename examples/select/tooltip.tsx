@@ -22,16 +22,12 @@ const layout = stylex.create({
 });
 
 // A select among a bar's tools that shows only its value: its tooltip says what it chooses, under a
-// resting pointer and on keyboard focus, as a Button's does.
+// resting pointer and on keyboard focus, as a Button's does. The words are its name, so they are
+// shown and not read again; the icon Buttons show their names by themselves.
 export default function SelectTooltip() {
   return (
     <div role="toolbar" aria-label="View" {...stylex.props(layout.bar)}>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Zoom out"
-        tooltip="Zoom out"
-      >
+      <Button variant="ghost" size="icon-sm" aria-label="Zoom out">
         <Icon icon={ZoomOutIcon} />
       </Button>
       <Select items={zooms} defaultValue="100%">
@@ -45,12 +41,7 @@ export default function SelectTooltip() {
         </SelectTrigger>
         <SelectContent />
       </Select>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Zoom in"
-        tooltip="Zoom in"
-      >
+      <Button variant="ghost" size="icon-sm" aria-label="Zoom in">
         <Icon icon={ZoomInIcon} />
       </Button>
     </div>

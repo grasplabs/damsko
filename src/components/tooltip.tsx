@@ -432,7 +432,8 @@ const given = (tooltip: ReactNode) =>
  * The tooltip a Button, Toggle or ToggleGroupItem draws itself in, for its `tooltip` prop, as
  * SidebarMenuButton's. Left out, a control that is an icon alone shows its name (`aria-label`),
  * marked `data-tooltip-trigger="name"`, and a control with words shows none; `false` shows none;
- * words or a node show those, and describe the control. Inside a Tooltip of the caller's it shows
+ * words or a node show those, and describe the control, unless the words are the control's own
+ * name (`aria-label`): then they show it as an icon's name is shown, and describe nothing. Inside a Tooltip of the caller's it shows
  * nothing of its own: that one speaks. At rest it draws the control alone: the tooltip's element is
  * there only while it shows, and a moment after for its fade.
  */
@@ -460,8 +461,17 @@ export const ControlTooltip = ({
     []
   );
   const label = children.props["aria-label"];
+  // Words that only repeat the control's name show it, as an icon's name does: they describe
+  // nothing, so a screen reader is not told the name twice.
+  const repeats =
+    typeof tooltip === "string" &&
+    typeof label === "string" &&
+    tooltip.trim() === label.trim();
   const named =
-    tooltip === undefined && iconOnly && typeof label === "string" ? label : "";
+    typeof label === "string" &&
+    ((tooltip === undefined && iconOnly) || repeats)
+      ? label
+      : "";
   if (inside || (!given(tooltip) && named === "")) {
     return children;
   }

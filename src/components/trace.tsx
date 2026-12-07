@@ -38,7 +38,7 @@
 // status mark: a dot, the working mark (Agent indicator) on the trace's last running line, the
 // alert when the step failed. A small Trace (`size="sm"`) stands in the small text, its steps a
 // little closer and its trigger as tall as its words, grey when open too, under an answer that
-// outweighs it. The trigger's chevron points to the words' end while closed and down once open.
+// outweighs it. The trigger's chevron points down while closed and up once open, at every size.
 // A running title shimmers (Shimmer) in ink, a failed one stands in the body's ink beside
 // its red mark. Each status is said in words after the
 // line, not only by its mark and colour.
@@ -361,6 +361,16 @@ const styles = stylex.create({
       ":not(:only-child)": `calc(${space["2"]} - ${ROOM})`,
     },
   },
+  // Small: its trigger is as tall as its words, so among steps it takes a small step's room. Its
+  // touch target is taller than that room: it reaches past the row as far as it needs (the room
+  // unset, as a column's is), over the lines beside it, which take no press: it stands above the
+  // steps after it, which would otherwise be drawn over it.
+  collapsibleStepSm: {
+    position: "relative",
+    zIndex: 1,
+    paddingBlock: { default: 0, ":not(:only-child)": space["1"] },
+    "--tap-room-block": "initial",
+  },
   // The trigger: the original's activity line, only as wide as its line and chevron (a card's width
   // in a card), at the text's own weight and line, muted until the pointer is on it or it is open,
   // as tall as a small control. Its fill under the pointer reaches past its words by its padding;
@@ -424,14 +434,12 @@ const styles = stylex.create({
   triggerNested: {
     backgroundColor: "transparent",
   },
-  // Points to the words' end while closed and turns down as it opens.
+  // Points down while closed and turns up as it opens, as the kit's every disclosure does.
   chevron: {
     color: colors.mutedForeground,
     transform: {
-      default: "rotate(-0.25turn)",
-      ":is([aria-expanded=true] > *)": "none",
-      ":is(:dir(rtl) > *)": "rotate(0.25turn)",
-      ":is([aria-expanded=true]:dir(rtl) > *)": "none",
+      default: null,
+      ":is([aria-expanded=true] > *)": "rotate(0.5turn)",
     },
   },
   chevronSm: {
@@ -662,6 +670,7 @@ export const TraceCollapsible = ({
   style,
 }: TraceCollapsibleProps) => {
   const step = use(StepContext);
+  const small = use(SizeContext) === "sm";
   return (
     // The slot is set on the element drawn: UI SDK keeps a part's own data-slot over a prop.
     <CollapsiblePrimitive
@@ -673,6 +682,7 @@ export const TraceCollapsible = ({
       {...stylex.props(
         styles.collapsible,
         step && styles.collapsibleStep,
+        step && small && styles.collapsibleStepSm,
         // Its rows stand edge to edge and its panel clips: every ring inside is drawn inside its
         // control, the trigger's on the card's own edge when it is one.
         ringInsetMarker,

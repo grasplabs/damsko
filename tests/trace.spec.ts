@@ -416,15 +416,18 @@ for (const [component, example] of [
   });
 }
 
-test("a small trace stands in the small text, and its row's chevron points to the words' end while closed and down once open", async ({
+test("a small trace stands in the small text, and its row's chevron points down while closed and up once open, as every size's does", async ({
   page,
 }) => {
   await openExample(page, "trace", "small");
-  const row = page.getByRole("button", { name: /Looked at 2 sources/u });
+  const row = page.getByRole("button", { name: /Looked at 3 sources/u });
+  /** The chevron's turn: its matrix's first value, 1 upright and -1 turned half round. */
   const turn = async () =>
     await row.evaluate((node) => {
       const chevron = node.lastElementChild;
-      return chevron === null ? "" : getComputedStyle(chevron).transform;
+      const { transform } =
+        chevron === null ? { transform: "" } : getComputedStyle(chevron);
+      return transform === "none" ? 1 : Math.round(new DOMMatrix(transform).a);
     });
   const textSize = await row.evaluate(
     (node) => getComputedStyle(node).fontSize
@@ -434,12 +437,51 @@ test("a small trace stands in the small text, and its row's chevron points to th
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
   await expect(page.getByText("Searched the web")).toBeVisible();
-  const open = await turn();
+  await expect.poll(turn).toBe(-1);
+  expect({ textSize, closed }).toStrictEqual({ textSize: "13px", closed: 1 });
+});
 
-  expect({ textSize, closed, open }).toStrictEqual({
-    textSize: "13px",
-    // A quarter turn back: to the words' end, left to right.
-    closed: "matrix(0, -1, 1, 0, 0, 0)",
-    open: "none",
+test("a small trace's steps, its row among them and the steps inside that row stand a small step apart; a failed one says so in red", async ({
+  page,
+}) => {
+  await openExample(page, "trace", "small");
+  await page.getByRole("button", { name: /Looked at 3 sources/u }).click();
+  await expect(page.getByText("Searched the web")).toBeVisible();
+  const room = await page.evaluate(() => {
+    const lines = [...document.querySelectorAll("[data-slot=trace-line]")];
+    const [step, row, inside] = [
+      lines.find((each) => each.textContent?.startsWith("Thought for")),
+      document.querySelector("[data-slot=trace-collapsible]"),
+      lines.find((each) => each.textContent?.startsWith("Searched the web")),
+    ].map((element) => {
+      if (element === null || element === undefined) {
+        return "";
+      }
+      const style = getComputedStyle(element);
+      return `${style.paddingTop} ${style.paddingBottom}`;
+    });
+    const probe = document.createElement("div");
+    probe.style.color = "var(--damsko-destructive)";
+    document.body.append(probe);
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    const failed = lines
+      .find((each) => each.textContent?.startsWith("Could not open"))
+      ?.querySelector("[data-slot=trace-title]");
+    return {
+      step,
+      row,
+      inside,
+      failedInRed:
+        failed !== null &&
+        failed !== undefined &&
+        getComputedStyle(failed).color === red,
+    };
+  });
+  expect(room).toStrictEqual({
+    step: "4px 4px",
+    row: "4px 4px",
+    inside: "4px 4px",
+    failedInRed: true,
   });
 });

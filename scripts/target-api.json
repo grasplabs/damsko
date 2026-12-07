@@ -512,6 +512,7 @@
     "src/components/theme-toggle.tsx": [
       "ThemeToggle",
       "ThemeToggleProps",
+      "ThemeToggleSize",
       "ThemeMode",
       "ThemeId",
       "Theme",
