@@ -83,32 +83,47 @@ const paragraphs = Array.from(
     `Point ${index + 1}: who in Finance owns which close, what they asked for, and what still needs an answer before the interviews.`
 );
 
-// Details opens and closes the panel in the layout shown: beside the page, or its sheet on a narrow
-// window.
-const DetailsButton = ({
-  beside,
-  sheet,
-  onBesideChange,
-  onSheetChange,
+// The page's banner head. Its Details opens and closes the panel in the layout shown: beside the
+// page, or its sheet on a narrow window. A Button itself, so the head folds it on a phone.
+const FinanceHead = ({
+  details,
+  detailsSheet,
+  onDetailsChange,
+  onDetailsSheetChange,
 }: {
-  beside: boolean;
-  sheet: boolean;
-  onBesideChange: (open: boolean) => void;
-  onSheetChange: (open: boolean) => void;
+  details: boolean;
+  detailsSheet: boolean;
+  onDetailsChange: (open: boolean) => void;
+  onDetailsSheetChange: (open: boolean) => void;
 }) => {
   const { isMobile } = useSidebar();
-  const open = isMobile ? sheet : beside;
+  const open = isMobile ? detailsSheet : details;
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      aria-pressed={open}
-      onClick={() => {
-        (isMobile ? onSheetChange : onBesideChange)(!open);
-      }}
-    >
-      Details
-    </Button>
+    <PageHeader
+      variant="banner"
+      title="Finance"
+      description="8 people. Not interviewed yet."
+      actions={
+        <>
+          <Button size="icon-sm" variant="ghost" aria-label="Add to favourites">
+            <Icon icon={StarIcon} />
+          </Button>
+          <Button size="icon-sm" variant="ghost" aria-label="Copy the link">
+            <Icon icon={LinkIcon} />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={open}
+            onClick={() => {
+              (isMobile ? onDetailsSheetChange : onDetailsChange)(!open);
+            }}
+          >
+            Details
+          </Button>
+        </>
+      }
+    />
   );
 };
 
@@ -181,34 +196,11 @@ export default function PageHeaderBand() {
           title="Finance"
         />
         <AppShellPage>
-          <PageHeader
-            variant="banner"
-            title="Finance"
-            description="8 people. Not interviewed yet."
-            actions={
-              <>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Add to favourites"
-                >
-                  <Icon icon={StarIcon} />
-                </Button>
-                <Button
-                  size="icon-sm"
-                  variant="ghost"
-                  aria-label="Copy the link"
-                >
-                  <Icon icon={LinkIcon} />
-                </Button>
-                <DetailsButton
-                  beside={details}
-                  sheet={detailsSheet}
-                  onBesideChange={setDetails}
-                  onSheetChange={setDetailsSheet}
-                />
-              </>
-            }
+          <FinanceHead
+            details={details}
+            detailsSheet={detailsSheet}
+            onDetailsChange={setDetails}
+            onDetailsSheetChange={setDetailsSheet}
           />
           <div {...stylex.props(layout.body)}>
             {paragraphs.map((text) => (
