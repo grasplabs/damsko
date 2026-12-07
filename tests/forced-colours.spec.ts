@@ -135,6 +135,51 @@ for (const theme of ["light"] as const) {
   }
 }
 
+// A dropzone is not a control but a place, bounded by its fill and edge: in forced colours, where
+// fills and shadows go, it keeps an outline of its own, and a stronger one while files are over it.
+test("file-upload/basic: the dropzone keeps its edge in forced colours, at rest and with files over it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openExample(page, "file-upload", "basic");
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  const system = await zone.evaluate((element) => {
+    const probe = document.createElement("span");
+    element.append(probe);
+    const colourOf = (name: string) => {
+      probe.style.color = name;
+      return getComputedStyle(probe).color;
+    };
+    const colours = {
+      text: colourOf("CanvasText"),
+      highlight: colourOf("Highlight"),
+    };
+    probe.remove();
+    return colours;
+  });
+  const edge = async () =>
+    await zone.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`;
+    });
+  expect(await edge()).toBe(`solid 1px ${system.text}`);
+  await zone.evaluate((element) => {
+    const data = new DataTransfer();
+    data.items.add(new File(["x"], "held", { type: "application/pdf" }));
+    for (const name of ["dragenter", "dragover"]) {
+      element.dispatchEvent(
+        new DragEvent(name, {
+          dataTransfer: data,
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    }
+  });
+  await expect(zone).toHaveAttribute("data-dragging");
+  expect(await edge()).toBe(`solid 2px ${system.highlight}`);
+});
+
 // A highlighted item is filled with the system's Highlight and its words drawn in HighlightText.
 // Left to the browser, each run of words also gets a backplate in the page's colour, which is
 // HighlightText's own in most themes: a blank box where the words were. So a highlighted item
