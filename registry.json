@@ -96,7 +96,6 @@
       "registryDependencies": [
         "@damsko/button",
         "@damsko/dialog",
-        "@damsko/hooks",
         "@damsko/lib"
       ],
       "docs": "https://damsko.joingrasp.com/components/alert-dialog",
@@ -152,6 +151,7 @@
         "@damsko/copy-button",
         "@damsko/data-grid",
         "@damsko/data-table",
+        "@damsko/data-table-skeleton",
         "@damsko/date-picker",
         "@damsko/dialog",
         "@damsko/diff-viewer",
@@ -1123,6 +1123,7 @@
         "@damsko/badge",
         "@damsko/button",
         "@damsko/checkbox",
+        "@damsko/data-table-skeleton",
         "@damsko/dropdown-menu",
         "@damsko/empty",
         "@damsko/field",
@@ -1131,7 +1132,6 @@
         "@damsko/lib",
         "@damsko/pagination",
         "@damsko/select",
-        "@damsko/skeleton",
         "@damsko/table",
         "@damsko/toast",
         "@damsko/tooltip"
@@ -1161,6 +1161,32 @@
           "path": "src/components/data-table/index.ts",
           "type": "registry:file",
           "target": "~/src/components/data-table/index.ts"
+        }
+      ]
+    },
+    {
+      "name": "data-table-skeleton",
+      "type": "registry:ui",
+      "title": "Data table skeleton",
+      "description": "A data table while its own code and rows are on their way, standing as the table will.",
+      "dependencies": [
+        "@stylexjs/stylex"
+      ],
+      "registryDependencies": [
+        "@damsko/lib",
+        "@damsko/skeleton",
+        "@damsko/table"
+      ],
+      "docs": "https://damsko.joingrasp.com/components/data-table-skeleton",
+      "meta": {
+        "version": "0.1.0",
+        "license": "Proprietary, not open source: Damsko's LICENSE (https://github.com/grasplabs/damsko/blob/main/LICENSE). The files stay under it wherever they are installed; only Grasp, its affiliates, its contractors working for Grasp, and partners Grasp has authorised in writing may use them."
+      },
+      "files": [
+        {
+          "path": "src/components/data-table-skeleton.tsx",
+          "type": "registry:file",
+          "target": "~/src/components/data-table-skeleton.tsx"
         }
       ]
     },
@@ -1204,7 +1230,6 @@
       ],
       "registryDependencies": [
         "@damsko/button",
-        "@damsko/hooks",
         "@damsko/lib"
       ],
       "docs": "https://damsko.joingrasp.com/components/dialog",
@@ -1273,7 +1298,6 @@
       ],
       "registryDependencies": [
         "@damsko/button",
-        "@damsko/hooks",
         "@damsko/lib"
       ],
       "docs": "https://damsko.joingrasp.com/components/drawer",
@@ -1576,7 +1600,7 @@
       "name": "hooks",
       "type": "registry:hook",
       "title": "Hooks",
-      "description": "The hooks the components share: an action's states, copying, a long run, focus going back, and which edges of a scroller have more beyond them.",
+      "description": "The hooks the components share: an action's states, copying, a long run, and which edges of a scroller have more beyond them.",
       "registryDependencies": [
         "@damsko/lib"
       ],
@@ -1594,11 +1618,6 @@
           "path": "src/hooks/use-copy.ts",
           "type": "registry:file",
           "target": "~/src/hooks/use-copy.ts"
-        },
-        {
-          "path": "src/hooks/use-return-focus.ts",
-          "type": "registry:file",
-          "target": "~/src/hooks/use-return-focus.ts"
         },
         {
           "path": "src/hooks/use-runs-long.ts",
@@ -2795,7 +2814,6 @@
       "registryDependencies": [
         "@damsko/button",
         "@damsko/dialog",
-        "@damsko/hooks",
         "@damsko/lib"
       ],
       "docs": "https://damsko.joingrasp.com/components/sheet",

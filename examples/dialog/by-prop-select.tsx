@@ -23,47 +23,50 @@ import { useState } from "react";
 // As by-prop, with a Select inside: its list opens outside the dialog's panel, and once a choice is
 // made and the dialog closes, focus must still go back to the button that asked.
 export default function DialogByPropSelect() {
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         variant="outline"
         onClick={() => {
           setAsking("Send the report?");
+
+          setOpen(true);
         }}
       >
         Ask
       </Button>
       <Dialog
-        open={asking !== null}
+        open={open}
         onOpenChange={(next) => {
           if (!next) {
-            setAsking(null);
+            setOpen(false);
           }
         }}
       >
-        {asking !== null && (
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{asking}</DialogTitle>
-              <DialogDescription>
-                Everyone on the team gets it by email.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogBody>
-              <Select items={["Everyone", "Managers"]} defaultValue="Everyone">
-                <SelectTrigger aria-label="Send to">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent />
-              </Select>
-            </DialogBody>
-            <DialogFooter>
-              <DialogClose>Not yet</DialogClose>
-              <DialogClose value="confirm">Send</DialogClose>
-            </DialogFooter>
-          </DialogContent>
-        )}
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{asking}</DialogTitle>
+            <DialogDescription>
+              Everyone on the team gets it by email.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody>
+            <Select items={["Everyone", "Managers"]} defaultValue="Everyone">
+              <SelectTrigger aria-label="Send to">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent />
+            </Select>
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose>Not yet</DialogClose>
+            <DialogClose value="confirm">Send</DialogClose>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </>
   );

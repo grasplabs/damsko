@@ -24,11 +24,14 @@ import {
 import { useState } from "react";
 
 // For the spec only (tests/dialog.spec.ts), at /examples/dialog/nested; not on the page. A Dialog
-// whose own button opens an Alert dialog by `open`, drawn only while it asks. Escape on the inner
+// whose own button opens an Alert dialog by `open`, its panel drawn under `open`. Escape on the inner
 // one gives focus back to that button inside the outer; Escape again, to the page's button. A plain
 // Button in the footer is as tall as Close, and shares the line with it on a phone.
 export default function DialogNested() {
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -47,35 +50,35 @@ export default function DialogNested() {
             variant="destructive"
             onClick={() => {
               setAsking("Delete the report?");
+
+              setOpen(true);
             }}
           >
             Delete it
           </Button>
         </DialogFooter>
         <AlertDialog
-          open={asking !== null}
+          open={open}
           onOpenChange={(next) => {
             if (!next) {
-              setAsking(null);
+              setOpen(false);
             }
           }}
         >
-          {asking !== null && (
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{asking}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  It goes for good, with its history.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Keep it</AlertDialogCancel>
-                <AlertDialogAction variant="destructive" value="confirm">
-                  Delete
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          )}
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{asking}</AlertDialogTitle>
+              <AlertDialogDescription>
+                It goes for good, with its history.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep it</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" value="confirm">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
         </AlertDialog>
       </DialogContent>
     </Dialog>

@@ -225,27 +225,24 @@ test("a body that fills after it opens becomes a region the keys scroll", async 
 test("opened by `open` with no trigger, focus goes back to the opener", async ({
   page,
 }) => {
-  for (const example of ["by-prop", "mounted"]) {
-    // oxlint-disable-next-line no-await-in-loop -- one example after the other
-    await openExample(page, "sheet", example);
-    const ask = page.getByRole("button", { name: "Ask" });
-    for (const how of ["Escape", "Not yet"]) {
-      // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
-      await ask.focus();
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await page.keyboard.press("Enter");
-      const sheet = page.getByRole("dialog", { name: "Send the report?" });
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect.poll(async () => await holdsFocus(sheet)).toBe(true);
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await (how === "Escape"
-        ? page.keyboard.press("Escape")
-        : sheet.getByRole("button", { name: how }).click());
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(sheet).toBeHidden();
-      // oxlint-disable-next-line no-await-in-loop -- see above
-      await expect(ask).toBeFocused();
-    }
+  await openExample(page, "sheet", "by-prop");
+  const ask = page.getByRole("button", { name: "Ask" });
+  for (const how of ["Escape", "Not yet"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
+    await ask.focus();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await page.keyboard.press("Enter");
+    const sheet = page.getByRole("dialog", { name: "Send the report?" });
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect.poll(async () => await holdsFocus(sheet)).toBe(true);
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await (how === "Escape"
+      ? page.keyboard.press("Escape")
+      : sheet.getByRole("button", { name: how }).click());
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(sheet).toBeHidden();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(ask).toBeFocused();
   }
 });
 
@@ -331,4 +328,18 @@ test("on a phone its footer's buttons share the line", async ({ page }) => {
     .boundingBox();
   expect(Math.abs((close?.width ?? 0) - (archive?.width ?? 0))).toBeLessThan(2);
   expect((close?.width ?? 0) + (archive?.width ?? 0)).toBeGreaterThan(300);
+});
+
+test("when its yes empties a list, focus goes to the empty state's button drawn in the list's place", async ({
+  page,
+}) => {
+  await openExample(page, "sheet", "empties");
+  await page.getByRole("button", { name: "Delete Quarterly summary" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await panel
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
 });

@@ -100,26 +100,33 @@ const firstApprovals: Approval[] = [
 
 const LINK = "https://example.com/people/mira-santos";
 
-/** Edit: her name and role in a dialog; Save keeps them, Cancel leaves them. */
+/**
+ * Edit: her name and role in a dialog; Save keeps them, Cancel leaves them. Drawn anew for each
+ * opening (its `key`), so the fields start from what she is called now.
+ */
 const EditDialog = ({
+  open,
   name,
   role,
   onSave,
   onClose,
 }: {
+  open: boolean;
   name: string;
   role: string;
   onSave: (name: string, role: string) => void;
   onClose: () => void;
 }) => {
+  // The name it was opened for stays in the title while it closes, even once Save changed it.
+  const [asked] = useState(name);
   const [draftName, setDraftName] = useState(name);
   const [draftRole, setDraftRole] = useState(role);
   const [empty, setEmpty] = useState(false);
   return (
     <InspectorDialog
-      open
+      open={open}
       onClose={onClose}
-      title={`Edit ${name}`}
+      title={`Edit ${asked}`}
       description="The whole team sees the change."
       actions={[
         {
@@ -163,11 +170,16 @@ const EditDialog = ({
   );
 };
 
-/** Write: a note in a dialog; Save puts it at the top of the notes. */
+/**
+ * Write: a note in a dialog; Save puts it at the top of the notes. Drawn anew for each opening (its
+ * `key`), so the field starts empty.
+ */
 const WriteDialog = ({
+  open,
   onSave,
   onClose,
 }: {
+  open: boolean;
   onSave: (note: string) => void;
   onClose: () => void;
 }) => {
@@ -175,7 +187,7 @@ const WriteDialog = ({
   const [empty, setEmpty] = useState(false);
   return (
     <InspectorDialog
-      open
+      open={open}
       onClose={onClose}
       title="Write a note"
       description="The team sees it at the top of her notes."
@@ -211,28 +223,34 @@ const WriteDialog = ({
   );
 };
 
-/** An approval, opened from its row: who asked and why, and the answer. */
+/**
+ * An approval, opened from its row: who asked and why, and the answer. `approval` is the one last
+ * opened, kept after the answer, so the closing panel keeps its words; `open` says whether it is
+ * asked now.
+ */
 const ApprovalDialog = ({
   approval,
+  open,
   onAnswer,
   onClose,
 }: {
-  approval: Approval | undefined;
+  approval: Approval | null;
+  open: boolean;
   onAnswer: (approval: Approval, yes: boolean) => void;
   onClose: () => void;
 }) => (
   <InspectorDialog
-    open={approval !== undefined}
+    open={open}
     onClose={onClose}
     title={approval?.name ?? ""}
     description={
-      approval === undefined
+      approval === null
         ? undefined
         : `Asked by ${approval.asked}. ${approval.why}`
     }
     cancel={false}
     actions={
-      approval === undefined
+      approval === null
         ? []
         : [
             {
@@ -278,26 +296,32 @@ const useTags = (toast: InspectorToast) => {
   return { tags, add };
 };
 
-/** The open approvals: answering one takes it off the list. */
+/**
+ * The open approvals: answering one takes it off the list. The one opened stays after it closes,
+ * answered or not, so its dialog keeps its words while it goes; `open` says whether it is asked now.
+ */
 const useApprovals = (toast: InspectorToast) => {
   const [approvals, setApprovals] = useState(firstApprovals);
-  const [opened, setOpened] = useState<string | null>(null);
+  const [opened, setOpened] = useState<Approval | null>(null);
+  const [open, setOpen] = useState(false);
   const answer = (approval: Approval, yes: boolean) => {
     setApprovals((was) => was.filter((had) => had.id !== approval.id));
-    setOpened(null);
+    setOpen(false);
     toast(yes ? `Approved: ${approval.name}` : `Declined: ${approval.name}`);
   };
-  return {
-    approvals,
-    opened: approvals.find((approval) => approval.id === opened),
-    setOpened,
-    answer,
+  const ask = (approval: Approval) => {
+    setOpened(approval);
+    setOpen(true);
   };
+  const close = () => {
+    setOpen(false);
+  };
+  return { approvals, opened, open, ask, close, answer };
 };
 
 const approvalsSection = (
   approvals: Approval[],
-  onOpen: (id: string) => void
+  onOpen: (approval: Approval) => void
 ): InspectorSection => ({
   id: "approvals",
   view: "record",
@@ -309,7 +333,7 @@ const approvalsSection = (
     name: approval.name,
     detail: <Badge variant="warning">Waiting</Badge>,
     onClick: () => {
-      onOpen(approval.id);
+      onOpen(approval);
     },
   })),
   // With every one answered, the card says so: there is nothing here to add.
@@ -324,6 +348,10 @@ function RecordInspector({ onClose, toast }: InspectorOptions) {
   const [role, setRole] = useState("Head of operations");
   const [editing, setEditing] = useState(false);
   const [writing, setWriting] = useState(false);
+  // Each opening draws its dialog anew, so its fields start afresh; between openings it stays
+  // drawn, closed, and focus has where to go back to.
+  const [edits, setEdits] = useState(0);
+  const [writes, setWrites] = useState(0);
   const [notes, setNotes] = useState(firstNotes);
   const fields = useListRows({
     title: "Fields",
@@ -357,6 +385,7 @@ function RecordInspector({ onClose, toast }: InspectorOptions) {
               variant="ghost"
               aria-label={`Edit ${name}`}
               onClick={() => {
+                setEdits((was) => was + 1);
                 setEditing(true);
               }}
             >
@@ -418,7 +447,7 @@ function RecordInspector({ onClose, toast }: InspectorOptions) {
               </div>
             ),
           },
-          approvalsSection(approvals.approvals, approvals.setOpened),
+          approvalsSection(approvals.approvals, approvals.ask),
           {
             id: "notes",
             view: "record",
@@ -429,6 +458,7 @@ function RecordInspector({ onClose, toast }: InspectorOptions) {
                 variant="ghost"
                 size="xs"
                 onClick={() => {
+                  setWrites((was) => was + 1);
                   setWriting(true);
                 }}
               >
@@ -460,39 +490,38 @@ function RecordInspector({ onClose, toast }: InspectorOptions) {
           },
         ]}
       />
-      {editing && (
-        <EditDialog
-          name={name}
-          role={role}
-          onClose={() => {
-            setEditing(false);
-          }}
-          onSave={(nextName, nextRole) => {
-            setName(nextName);
-            setRole(nextRole);
-            toast(`${nextName} saved`);
-          }}
-        />
-      )}
-      {writing && (
-        <WriteDialog
-          onClose={() => {
-            setWriting(false);
-          }}
-          onSave={(note) => {
-            setNotes((was) => [note, ...was]);
-            toast("Note added", {
-              description: "It is at the top of her notes.",
-            });
-          }}
-        />
-      )}
+      <EditDialog
+        key={edits}
+        open={editing}
+        name={name}
+        role={role}
+        onClose={() => {
+          setEditing(false);
+        }}
+        onSave={(nextName, nextRole) => {
+          setName(nextName);
+          setRole(nextRole);
+          toast(`${nextName} saved`);
+        }}
+      />
+      <WriteDialog
+        key={writes}
+        open={writing}
+        onClose={() => {
+          setWriting(false);
+        }}
+        onSave={(note) => {
+          setNotes((was) => [note, ...was]);
+          toast("Note added", {
+            description: "It is at the top of her notes.",
+          });
+        }}
+      />
       <ApprovalDialog
         approval={approvals.opened}
+        open={approvals.open}
         onAnswer={approvals.answer}
-        onClose={() => {
-          approvals.setOpened(null);
-        }}
+        onClose={approvals.close}
       />
     </>
   );

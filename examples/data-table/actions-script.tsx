@@ -2,8 +2,9 @@
 // `window.dataTableActionsScript.set` gives the table its rows (by id), the rows whose reports have
 // actions, and whether rows open a page, can be chosen, are searched and scroll in a box of their
 // own. Renamed, a report changes nothing; handed over, it keeps its row with nothing left to do;
-// archived, it leaves the list; a note is written in the field under the table, which the action
-// gives focus to itself.
+// archived, it leaves the list; deleted, it asks first in the table's Alert dialog, and a yes
+// takes it from the list; a note is written in the field under the table, which the action gives
+// focus to itself.
 "use client";
 
 import { DataTable } from "@grasp-os/ui/components/data-table";
@@ -66,6 +67,16 @@ export default function DataTableActionsScript() {
           },
           {
             label: "Archive",
+            onSelect: () => {
+              setRows((all) => all.filter((each) => each.id !== report.id));
+            },
+          },
+          {
+            label: "Delete",
+            confirm: {
+              title: `Delete ${report.name}?`,
+              description: "It goes for good.",
+            },
             onSelect: () => {
               setRows((all) => all.filter((each) => each.id !== report.id));
             },

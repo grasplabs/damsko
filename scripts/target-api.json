@@ -1372,6 +1372,18 @@
     "src/components/data-table/filters.tsx": null,
     "src/components/data-table/features.ts": null
   },
+  "data-table-skeleton": {
+    "src/components/data-table-skeleton.tsx": [
+      "DataTableSkeleton",
+      "DataTableSkeletonProps",
+      "DataTableSkeletonColumn",
+      "DataTableSkeletonSort",
+      "DataTableSkeletonUnit",
+      "DataTableSkeletonRowActions",
+      "DataTableSkeletonRows",
+      "DataTableSkeletonRowsProps"
+    ]
+  },
   "inline-edit": {
     "src/components/inline-edit.tsx": [
       "InlineEdit",

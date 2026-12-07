@@ -114,13 +114,7 @@ Under 640px it is a sheet along the bottom, and its answers share the line under
       group: "Input",
       key: "Closing",
       value:
-        "An answer, or Escape. A press on the shade does nothing. Focus returns to the trigger, or to what opened it by `open`.",
-    },
-    {
-      group: "Input",
-      key: "Focus after",
-      value:
-        "`finalFocus` on AlertDialogContent names where focus goes instead, when the answer takes the trigger away: an element, a selector, or a function that gives one or nothing for the trigger.",
+        "An answer, or Escape. A press on the shade does nothing. Focus returns to the trigger, or to what opened it by `open`; when the answer took that away, to its neighbour. Content drawn only while open (`{asking && …}` round the content, or round the whole alert dialog) cannot fall back to a neighbour when the answer replaces the opener's container, as an emptied list's empty state does, and focus falls to the page: keep the content under `open`, or name the place with `finalFocus` on AlertDialogContent.",
     },
     {
       group: "Input",

@@ -7,6 +7,7 @@ import {
   listenToLiveRegions,
   openExample,
   openExampleAsleep,
+  tab,
 } from "./example.ts";
 
 const TOGGLE = "Show or hide the sidebar";
@@ -850,6 +851,54 @@ const movingIn = async (sidebar: Locator): Promise<string[]> =>
       .filter((name) => !/color/u.test(name))
   );
 
+/**
+ * Presses with `press` and holds every motion of the sidebar `ms` in, from the first frame of the
+ * transition the press starts: the hold is set in the page before the press, so no round trip to the
+ * page can come after the motion has run, on a slow machine too. Waits until `settled` (the state
+ * the press leads to) is drawn and the hold has been taken, and returns how many motions it held. A
+ * hold the press never took is taken down again.
+ */
+const pressHeldAt = async (
+  sidebar: Locator,
+  ms: number,
+  press: () => Promise<void>,
+  settled: () => Promise<void>
+): Promise<number> => {
+  await sidebar.evaluate((node, at) => {
+    const hold = () => {
+      const running = node.getAnimations({ subtree: true });
+      for (const animation of running) {
+        animation.pause();
+        animation.currentTime = at;
+      }
+      Reflect.set(node, "heldMotions", running.length);
+    };
+    node.addEventListener("transitionrun", hold, { once: true });
+    node.addEventListener(
+      "drophold",
+      () => {
+        node.removeEventListener("transitionrun", hold);
+      },
+      { once: true }
+    );
+  }, ms);
+  const heldNow = async () =>
+    await sidebar.evaluate((node) =>
+      Number(Reflect.get(node, "heldMotions") ?? 0)
+    );
+  try {
+    await press();
+    await settled();
+    await expect.poll(heldNow).toBeGreaterThan(0);
+    return await heldNow();
+  } finally {
+    await sidebar.evaluate((node) => {
+      node.dispatchEvent(new Event("drophold"));
+      Reflect.deleteProperty(node, "heldMotions");
+    });
+  }
+};
+
 /** How much of an element shows: its own opacity and every one round it, up to the document. */
 const shownOf = async (element: Locator): Promise<number> =>
   await element.evaluate((node) => {
@@ -876,19 +925,50 @@ const DRIFT = 8;
 /** A moment early in the fold (of 200 ms), when the page has gone part of the way. */
 const EARLY = 40;
 
-/** Which landmark the point at `x`, halfway down `within`, belongs to: the page or the sidebar. */
+/**
+ * Which landmark is drawn at the point at `x`, halfway down `within`: the page or the sidebar. A
+ * sidebar folding away is out of reach (`inert`), so no point finds it: what shows there is the
+ * sidebar when the page does not cover the point and the sidebar's panel, shown, holds it. So only
+ * while it opens, in reach and still under the page's edge, does "page" here say the page lies over
+ * it; while it folds, `pageOverSidebar` says so.
+ */
 const onTopAt = async (within: Locator, x: number) =>
   await within.evaluate((node, at) => {
     const { top, bottom } = node.getBoundingClientRect();
-    const found = document.elementFromPoint(at, (top + bottom) / 2);
-    if (found === null) {
-      return "neither";
-    }
-    if (found.closest("main") !== null) {
+    const y = (top + bottom) / 2;
+    if (document.elementFromPoint(at, y)?.closest("main")) {
       return "page";
     }
-    return found.closest("aside") === null ? "neither" : "sidebar";
+    const panel = document.querySelector('[data-slot="sidebar-container"]');
+    if (panel === null || getComputedStyle(panel).visibility !== "visible") {
+      return "neither";
+    }
+    const box = panel.getBoundingClientRect();
+    const inside =
+      at >= box.left && at <= box.right && y >= box.top && y <= box.bottom;
+    return inside ? "sidebar" : "neither";
   }, x);
+
+/**
+ * Whether the page lies over the sidebar, read from the styles, as no hit test reaches a sidebar
+ * folding away: both stand in the provider's row, a stacking context of its own, the sidebar's layer
+ * below the page's.
+ */
+const pageOverSidebar = async (page: Page): Promise<boolean> =>
+  await page.evaluate(() => {
+    const aside = document.querySelector("aside");
+    const main = document.querySelector("main");
+    const row = aside?.parentElement;
+    if (!aside || !main || !row || main.parentElement !== row) {
+      return false;
+    }
+    // The sidebar's layer is a number below the page's, whose own layer counts as 0 (`auto` on the
+    // sidebar is no number, so never below).
+    const under = Number(getComputedStyle(aside).zIndex);
+    const { zIndex } = getComputedStyle(main);
+    const over = zIndex === "auto" ? 0 : Number(zIndex);
+    return getComputedStyle(row).isolation === "isolate" && under < over;
+  });
 
 test("folding, the sidebar stays where it stands and the page glides over it; opening, the page glides back off it", async ({
   page,
@@ -916,6 +996,7 @@ test("folding, the sidebar stays where it stands and the page glides over it; op
   const drift = driftOf(await spanOf(nav), open.nav, true);
   expect(drift).toBeLessThan(0);
   expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+  expect(await pageOverSidebar(page)).toBe(true);
   expect(await onTopAt(main, early.left + 8)).toBe("page");
   expect(await onTopAt(main, early.left - 8)).toBe("sidebar");
 
@@ -935,6 +1016,8 @@ test("folding, the sidebar stays where it stands and the page glides over it; op
   await expect(nav).toBeVisible();
   expect(await shownOf(nav)).toBeGreaterThan(0);
   expect(await onTopAt(main, back.left - 8)).toBe("sidebar");
+  // In reach again, and where the page's edge still covers it, the page is on top.
+  expect(await onTopAt(main, back.left + 8)).toBe("page");
 
   await finishMotion(sidebar);
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
@@ -990,6 +1073,30 @@ for (const { example, where, rtl, onRight } of [
     const drift = driftOf(await spanOf(nav), open.nav, !onRight);
     expect(drift).toBeLessThan(0);
     expect(drift).toBeGreaterThanOrEqual(-DRIFT);
+    expect(await pageOverSidebar(page)).toBe(true);
+
+    // Opening, in reach again: where the page's edge still covers it, the page is on top.
+    await finishMotion(sidebar);
+    await expect(triggerOf(page)).toHaveAttribute("aria-expanded", "false");
+    const held = await pressHeldAt(
+      sidebar,
+      EARLY,
+      async () => {
+        await triggerOf(page).click();
+      },
+      async () => {
+        await expect(triggerOf(page)).toHaveAttribute("aria-expanded", "true");
+      }
+    );
+    expect(held).toBeGreaterThan(0);
+    const back = await spanOf(main);
+    if (onRight) {
+      expect(back.right).toBeGreaterThan(open.main.right);
+      expect(await onTopAt(main, back.right - 8)).toBe("page");
+    } else {
+      expect(back.left).toBeLessThan(open.main.left);
+      expect(await onTopAt(main, back.left + 8)).toBe("page");
+    }
   });
 }
 
@@ -1010,6 +1117,47 @@ test("pressed again while it folds, it opens again and focus stays where it was 
   // Every motion has ended, the first fold's with them: focus has not been moved away.
   expect(await movingIn(sidebar)).toEqual([]);
   await expect(row).toBeFocused();
+});
+
+test("folded away, it is out of reach from the press: Tab during the fold never lands in it, focus is never lost, and no empty landmark stays", async ({
+  page,
+  browserName,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openExample(page, "sidebar", "collapsible");
+  const sidebar = page.locator("aside");
+  await sidebar.getByRole("link", { name: "Inbox" }).focus();
+  // Still in sight as the page glides over it, and Tab pressed then.
+  const held = await pressHeldAt(
+    sidebar,
+    EARLY,
+    async () => {
+      await pressKeys(page);
+    },
+    async () => {
+      await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+    }
+  );
+  expect(held).toBeGreaterThan(0);
+  await page.keyboard.press(tab(browserName));
+  /** Where focus is: in the sidebar, elsewhere on the page, or lost. */
+  const focusIs = async () =>
+    await page.evaluate(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body) {
+        return "lost";
+      }
+      return active.closest("aside") === null ? "page" : "sidebar";
+    });
+  expect(await focusIs()).toBe("page");
+  await finishMotion(sidebar);
+  expect(await focusIs()).toBe("page");
+  // Folded away it is `inert`: a screen reader finds no empty Sidebar landmark left behind. Opened, it
+  // is in reach again.
+  await expect(sidebar).toHaveJSProperty("inert", true);
+  await triggerOf(page).click();
+  await expect(sidebar).toHaveJSProperty("inert", false);
+  await expect(sidebarOf(page)).toBeVisible();
 });
 
 // The page's own trigger goes as the sidebar opens: in one example the bar draws it no more, in the
@@ -1115,6 +1263,20 @@ test("with reduced motion it folds and opens at once: nothing glides or fades", 
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   expect(await movingIn(sidebar)).toEqual([]);
   await expect(nav).toBeVisible();
+});
+
+test("with reduced motion it folds to its icons and opens at once: no row's box moves", async ({
+  page,
+}) => {
+  await openExample(page, "sidebar", "icon");
+  const trigger = triggerOf(page);
+  const sidebar = sidebarOf(page);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(await movingIn(sidebar)).toEqual([]);
+  await trigger.click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  expect(await movingIn(sidebar)).toEqual([]);
 });
 
 test("the keyboard's ring shows on a row, a nested row and the head's buttons, whole", async ({

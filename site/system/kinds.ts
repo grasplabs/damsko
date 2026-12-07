@@ -143,6 +143,7 @@ export const kinds: Kind[] = [
     members: [
       "table",
       "data-table",
+      "data-table-skeleton",
       "data-grid",
       "item",
       "key-value",

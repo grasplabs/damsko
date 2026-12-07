@@ -445,8 +445,8 @@ const DialogAnswer = ({
 );
 
 /**
- * A dialog an inspector opens from its state, with no trigger of its own: drawn while `open`, and
- * focus goes back to what opened it when it closes (the Dialog sees to that). With no `actions`,
+ * A dialog an inspector opens from its state, with no trigger of its own: always drawn, with its
+ * content under `open`, so focus goes back to what opened it when it closes (the Dialog sees to that). With no `actions`,
  * Done alone closes it; with them, Cancel stands before them unless `cancel` is false.
  */
 export const InspectorDialog = ({
@@ -474,33 +474,31 @@ export const InspectorDialog = ({
       }
     }}
   >
-    {open && (
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description !== undefined && (
-            <DialogDescription>{description}</DialogDescription>
-          )}
-        </DialogHeader>
-        <DialogBody>{children}</DialogBody>
-        <DialogFooter>
-          {actions === undefined ? (
-            <DialogClose>Done</DialogClose>
-          ) : (
-            <>
-              {cancel && <DialogClose>Cancel</DialogClose>}
-              {actions.map((action) => (
-                <DialogAnswer
-                  key={action.label}
-                  action={action}
-                  onDone={onClose}
-                />
-              ))}
-            </>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    )}
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        {description !== undefined && (
+          <DialogDescription>{description}</DialogDescription>
+        )}
+      </DialogHeader>
+      <DialogBody>{children}</DialogBody>
+      <DialogFooter>
+        {actions === undefined ? (
+          <DialogClose>Done</DialogClose>
+        ) : (
+          <>
+            {cancel && <DialogClose>Cancel</DialogClose>}
+            {actions.map((action) => (
+              <DialogAnswer
+                key={action.label}
+                action={action}
+                onDone={onClose}
+              />
+            ))}
+          </>
+        )}
+      </DialogFooter>
+    </DialogContent>
   </Dialog>
 );
 

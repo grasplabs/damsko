@@ -182,6 +182,60 @@ test("Archive is done at once and undone from its toast; Delete asks first and C
   ).toBeFocused();
 });
 
+test("a Delete confirmed by the keys gives focus to the head's checkbox, and to the filter once the table is empty, never the page", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "rows");
+  const table = page.getByRole("table", { name: "Reports" });
+  const bar = page.getByRole("group", { name: "With the chosen reports" });
+  const all = page.getByRole("checkbox", { name: "Choose every report shown" });
+  const confirmDelete = async () => {
+    await bar.getByRole("button", { name: "Delete" }).press("Enter");
+    const dialog = page.getByRole("alertdialog");
+    await dialog
+      .getByRole("button", { name: "Delete", exact: true })
+      .press("Enter");
+    await expect(dialog).toBeHidden();
+  };
+  await page
+    .getByRole("checkbox", { name: "Choose Supplier list for the spring" })
+    .press("Space");
+  await confirmDelete();
+  await expect(
+    names(table).filter({ hasText: "Supplier list for the spring" })
+  ).toHaveCount(0);
+  await expect(all).toBeFocused();
+  // Every report shown goes, a page at a time (6, then the last 2), until none is left.
+  for (const left of [2, 0]) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after the other
+    await all.press("Space");
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await confirmDelete();
+    // oxlint-disable-next-line no-await-in-loop -- see above
+    await expect(names(table)).toHaveCount(left);
+  }
+  await expect(
+    page
+      .getByRole("group", { name: "Filter reports" })
+      .getByRole("combobox", { name: "Filter field" })
+  ).toBeFocused();
+});
+
+test("Clear takes the bar away with the choice, and the head's checkbox takes focus, never the page", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "rows");
+  await page
+    .getByRole("checkbox", { name: "Choose Travel policy" })
+    .press("Space");
+  const bar = page.getByRole("group", { name: "With the chosen reports" });
+  await bar.getByRole("button", { name: "Clear" }).press("Enter");
+  await expect(bar).toHaveCount(0);
+  await expect(
+    page.getByRole("checkbox", { name: "Choose every report shown" })
+  ).toBeFocused();
+});
+
 test("a row's toggle opens its summary under it and says so", async ({
   page,
 }) => {
@@ -823,6 +877,39 @@ test("archived, the only row of a table that chooses rows passes the head's chec
   await expect(table.locator("thead").getByRole("checkbox")).toBeDisabled();
   await expect(page.getByRole("searchbox")).toBeFocused();
   expect(await tableTookFocus(table)).toBe(false);
+});
+
+test("deleted after the table's question, a report gives focus to the row now in its place, else the row before, never the page", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1", "r2", "r4"],
+  });
+  const dialog = page.getByRole("alertdialog");
+  const remove = async (row: string) => {
+    await actOnRow(page, row, "Delete");
+    await expect(dialog).toHaveAccessibleName(`Delete ${row}?`);
+    await dialog
+      .getByRole("button", { name: "Delete", exact: true })
+      .press("Enter");
+    await expect(dialog).toBeHidden();
+  };
+  await remove("Quarterly summary");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(
+    table.getByRole("button", {
+      name: "Actions for Supplier list for the spring",
+    })
+  ).toBeFocused();
+  // The last row has no row after it: the row before takes focus.
+  await remove("Office move plan");
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+  await expect(
+    table.getByRole("button", {
+      name: "Actions for Supplier list for the spring",
+    })
+  ).toBeFocused();
 });
 
 test("a row's action that gives focus to a field of its own keeps it there", async ({

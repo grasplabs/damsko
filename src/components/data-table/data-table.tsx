@@ -52,6 +52,7 @@ import type {
   ReactNode,
   TouchEvent,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { useI18n, useLocale } from "../../lib/i18n";
 import type { I18nCatalog } from "../../lib/i18n";
@@ -81,7 +82,7 @@ import {
 } from "../../lib/tokens.stylex";
 import { ownValue } from "../../lib/utils";
 import type { LayoutStyle } from "../../lib/utils";
-import { ringInsetMarker, skeletonVars } from "../../lib/vars.stylex";
+import { ringInsetMarker } from "../../lib/vars.stylex";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -95,6 +96,13 @@ import { Badge } from "../badge";
 import { Button } from "../button";
 import { Checkbox } from "../checkbox";
 import type { CheckedState } from "../checkbox";
+import { DataTableSkeletonRows } from "../data-table-skeleton";
+import type {
+  DataTableSkeletonColumn,
+  DataTableSkeletonProps,
+  DataTableSkeletonSort,
+  DataTableSkeletonUnit,
+} from "../data-table-skeleton";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -130,7 +138,6 @@ import {
   PaginationPrevious,
   PaginationRange,
 } from "../pagination";
-import { Skeleton } from "../skeleton";
 import {
   Table,
   TableBody,
@@ -200,8 +207,9 @@ export interface DataTableColumn<Row> {
   /** Its name can be pressed to sort the rows by it, and again to turn the order over. @default false */
   sortable?: boolean;
   /**
-   * Its shape while the table is `loading`: `person` waits as a person's cell does, a picture's
-   * circle and two lines (a name and its email), so the row stands as tall as it will.
+   * Its shape while the table is `loading`, and in DataTableSkeleton: `person` waits as a person's
+   * cell does, a picture's circle and two lines (a name and its email), so the row stands as tall
+   * as it will.
    * @default "line"
    */
   skeleton?: "line" | "person";
@@ -259,8 +267,14 @@ export interface DataTableAction {
 export interface DataTableRowAction {
   /** What it does ("Rename"). */
   label: string;
-  /** Does it. */
+  /** Does it; with `confirm`, once the answer is yes. */
   onSelect: () => void;
+  /**
+   * Asks first, in the table's Alert dialog, with these words: for what cannot be undone, as a
+   * grave bulk action does. Asked by the table, focus never falls to the page once the yes has
+   * taken the row away.
+   */
+  confirm?: DataTableConfirm;
 }
 
 /** What a row is called, one and many, for the count, the search and the states. */
@@ -268,6 +282,30 @@ export interface DataTableUnit {
   one: string;
   other: string;
 }
+
+// DataTableSkeleton declares its own types, so installing it brings none of the table. These hold
+// them to the table's: the column's fields the skeleton reads, the sort and the unit are the same
+// types (readonly and all), and every prop the two share, `rowActions` too, takes what the table's
+// takes, whatever its rows. A change to either that the other does not share does not compile.
+type Equal<A, B> =
+  (<T>(value: T) => T extends A ? 1 : 2) extends <T>(
+    value: T
+  ) => T extends B ? 1 : 2
+    ? true
+    : false;
+type Holds<Check extends true> = Check;
+// oxlint-disable-next-line no-unused-vars -- a check the compiler runs; nothing reads it
+type SkeletonAgrees = [
+  Holds<
+    Equal<
+      Pick<DataTableColumn<unknown>, keyof DataTableSkeletonColumn>,
+      DataTableSkeletonColumn
+    >
+  >,
+  Holds<Equal<DataTableSort, DataTableSkeletonSort>>,
+  Holds<Equal<DataTableUnit, DataTableSkeletonUnit>>,
+  Holds<DataTableProps<never> extends DataTableSkeletonProps ? true : false>,
+];
 
 /** What the table says in its rows' place: an Empty's own words, picture and way on. */
 export interface DataTableEmptyState {
@@ -586,33 +624,6 @@ const styles = stylex.create({
     gap: space[3],
     paddingBlockEnd: space[6],
   },
-  // A placeholder's line, a line tall, the lead longer than the rest, on its column's side.
-  waiting: {
-    display: "block",
-    height: size.tableTextLine,
-    width: "60%",
-    overflow: "hidden",
-  },
-  waitingLead: { width: "80%" },
-  waitingEnd: { marginInlineStart: "auto" },
-  // A person's cell while loading: a picture's circle and two lines, a line of the text tall each.
-  person: { display: "flex", alignItems: "center", gap: space[2], minWidth: 0 },
-  personLines: { display: "grid", minWidth: 0 },
-  personLine: {
-    display: "flex",
-    alignItems: "center",
-    height: size.tableTextLine,
-  },
-  // The picture's circle, an sm avatar's, which its Skeleton fills.
-  personPicture: {
-    [skeletonVars.size]: "100%",
-    display: "flex",
-    flexShrink: 0,
-    width: size.avatarSm,
-    height: size.avatarSm,
-  },
-  personName: { width: "8rem" },
-  personDetail: { width: "11rem", maxWidth: "100%" },
   // After a column's name: its info and its menu. On a touch screen further off and above the
   // name, so each keeps a finger's 44px.
   after: {
@@ -1293,8 +1304,11 @@ interface View<Row extends RowData> {
   unit: DataTableUnit;
 }
 
-/** What every part draws from: the view. */
-type Ctx<Row extends RowData> = View<Row>;
+/** What every part draws from: the view, and what a part asks of the table. */
+interface Ctx<Row extends RowData> extends View<Row> {
+  /** Asks in the table's Alert dialog before an action is done. */
+  ask: (question: Asking) => void;
+}
 
 // ---- The view in a link --------------------------------------------------------------------------
 
@@ -1746,10 +1760,13 @@ const Selected = <Row extends RowData>({
   ctx: { model, props, words, unit },
   onAct,
   onAsk,
+  onClear,
 }: {
   ctx: Ctx<Row>;
   onAct: (action: DataTableAction) => void;
-  onAsk: (action: DataTableAction) => void;
+  /** A grave action asks first: the action, and the button that asked. */
+  onAsk: (action: DataTableAction, from: HTMLElement) => void;
+  onClear: () => void;
 }) => {
   const count = (
     <span
@@ -1796,20 +1813,19 @@ const Selected = <Row extends RowData>({
           <Button
             key={action.label}
             variant={action.severity === "grave" ? "destructive" : "outline"}
-            onClick={() => {
-              (action.severity === "grave" ? onAsk : onAct)(action);
+            onClick={(event) => {
+              if (action.severity === "grave") {
+                onAsk(action, event.currentTarget);
+              } else {
+                onAct(action);
+              }
             }}
           >
             {content}
           </Button>
         );
       })}
-      <Button
-        variant="outline"
-        onClick={() => {
-          model.table.resetRowSelection(true);
-        }}
-      >
+      <Button variant="outline" onClick={onClear}>
         {words.clear}
       </Button>
     </fieldset>
@@ -1821,12 +1837,14 @@ const Bar = <Row extends RowData>({
   fields,
   onAct,
   onAsk,
+  onClear,
   onExport,
 }: {
   ctx: Ctx<Row>;
   fields: readonly DataTableFilterField[];
   onAct: (action: DataTableAction) => void;
-  onAsk: (action: DataTableAction) => void;
+  onAsk: (action: DataTableAction, from: HTMLElement) => void;
+  onClear: () => void;
   onExport: () => void;
 }) => {
   const { model, props, words, unit } = ctx;
@@ -1864,7 +1882,9 @@ const Bar = <Row extends RowData>({
           aria-label={words.filterLabel(label)}
         />
       )}
-      {selectable && <Selected ctx={ctx} onAct={onAct} onAsk={onAsk} />}
+      {selectable && (
+        <Selected ctx={ctx} onAct={onAct} onAsk={onAsk} onClear={onClear} />
+      )}
       {exportable && (
         // At the end with View beside it; where the count stands before it, the count already
         // takes the bar to its end.
@@ -2419,7 +2439,7 @@ const DataCell = <Row extends RowData>({
  * root, and for a row's menu its row and the rows round it as the menu opened.
  */
 interface Seat {
-  trigger: Element | null | undefined;
+  trigger: Element | null;
   root: Element | null;
   row?: {
     element: HTMLTableRowElement;
@@ -2497,26 +2517,15 @@ const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
   ].find((each) => takes(each) && each.tagName !== "TABLE");
 };
 
-/**
- * After an action from the bar, which leaves with the selection: one tick later, as UI SDK's own
- * popups check, and only when focus was lost with it, focus goes where a menu's would.
- */
-const keepFocus = (root: Element | null) => {
-  setTimeout(() => {
-    const active = document.activeElement;
-    if (active === null || active === document.body || !active.isConnected) {
-      focusAfter({ trigger: null, root })?.focus({ preventScroll: true });
-    }
-  }, 0);
-};
-
 /** A row's actions menu. */
 const RowMenu = ({
   actions,
   name,
+  ask,
 }: {
   actions: readonly DataTableRowAction[];
   name: string;
+  ask: (question: Asking) => void;
 }) => {
   const place = useRef<HTMLSpanElement>(null);
   const seat = useRef<Seat | null>(null);
@@ -2559,7 +2568,17 @@ const RowMenu = ({
             <DropdownMenuItem
               key={action.label}
               onSelect={() => {
-                action.onSelect();
+                if (action.confirm === undefined) {
+                  action.onSelect();
+                } else {
+                  ask({
+                    label: action.label,
+                    question: action.confirm,
+                    count: 1,
+                    run: action.onSelect,
+                    seat: seat.current,
+                  });
+                }
               }}
             >
               {action.label}
@@ -2637,6 +2656,7 @@ const DataRow = <Row extends RowData>({
             <RowMenu
               actions={props.rowActions(row.original)}
               name={words.actionsFor(name)}
+              ask={ctx.ask}
             />
           </TableCell>
         )}
@@ -2663,56 +2683,19 @@ const Placeholders = <Row extends RowData>({
 }: {
   ctx: Ctx<Row>;
   count: number;
-}) =>
-  Array.from({ length: count }, (_, index) => (
-    <TableRow key={`waiting-${String(index)}`}>
-      {props.selectable === true && (
-        <TableCell pin={model.selectPin}>
-          <span {...stylex.props(styles.pick)} />
-        </TableCell>
-      )}
-      {model.shown.map((column, at) => {
-        const meta = model.columnOf(column.id);
-        return (
-          <TableCell
-            key={column.id}
-            pin={model.pinOf(column.id)}
-            align={meta?.align}
-            hideBelow={meta?.hideBelow}
-          >
-            {meta?.skeleton === "person" ? (
-              <span aria-hidden="true" {...stylex.props(styles.person)}>
-                <span {...stylex.props(styles.personPicture)}>
-                  <Skeleton variant="circular" />
-                </span>
-                <span {...stylex.props(styles.personLines)}>
-                  <span {...stylex.props(styles.personLine, styles.personName)}>
-                    <Skeleton />
-                  </span>
-                  <span
-                    {...stylex.props(styles.personLine, styles.personDetail)}
-                  >
-                    <Skeleton />
-                  </span>
-                </span>
-              </span>
-            ) : (
-              <span
-                {...stylex.props(
-                  styles.waiting,
-                  at === 0 && styles.waitingLead,
-                  meta?.align === "end" && styles.waitingEnd
-                )}
-              >
-                <Skeleton />
-              </span>
-            )}
-          </TableCell>
-        );
-      })}
-      {props.rowActions !== undefined && <TableCell />}
-    </TableRow>
-  ));
+}) => (
+  <DataTableSkeletonRows
+    columns={model.shown.flatMap((column) => {
+      const meta = model.columnOf(column.id);
+      return meta === undefined ? [] : [meta];
+    })}
+    count={count}
+    selectable={props.selectable === true}
+    rowActions={props.rowActions !== undefined}
+    pinOf={model.pinOf}
+    selectPin={model.selectPin}
+  />
+);
 
 // A row that speaks for the whole table, its words in what the box shows while the table scrolls.
 const Across = <Row extends RowData>({
@@ -2867,54 +2850,63 @@ const Body = <Row extends RowData>({ ctx }: { ctx: Ctx<Row> }) => {
   );
 };
 
-/** The Alert dialog a grave action asks in before it is done to the selected rows. */
+/** An action the table asks about first: a grave one from the bar, or a row's with `confirm`. */
+interface Asking {
+  /** On the yes, and in the question when it has no words of its own. */
+  label: string;
+  question: DataTableAction["confirm"];
+  /** How many rows it is asked of. */
+  count: number;
+  /** Does it, once the answer is yes. */
+  run: () => void;
+  /** Where it was asked from: focus goes back there, or where the table's chooser says. */
+  seat: Seat | null;
+}
+
+/** The Alert dialog an action asks in before it is done. */
 const Confirm = <Row extends RowData>({
-  ctx: { model, words, unit },
+  ctx: { words, unit },
   asking,
+  open,
   onAnswer,
-  finalFocus,
 }: {
   ctx: Ctx<Row>;
-  asking: DataTableAction | null;
+  /** What is asked, and of how many rows: kept after the answer, so the closing panel keeps its words. */
+  asking: Asking | null;
+  /** Whether it is asked now. Its content stays drawn under it, so focus has a place to go back to. */
+  open: boolean;
   onAnswer: (yes: boolean) => void;
-  /** Where focus goes once a yes has taken the bar away. */
-  finalFocus: () => HTMLElement | undefined;
 }) => {
-  const count = model.own.selected.length;
+  const count = asking?.count ?? 0;
   const question =
-    typeof asking?.confirm === "function"
-      ? asking.confirm(count)
-      : asking?.confirm;
+    typeof asking?.question === "function"
+      ? asking.question(count)
+      : asking?.question;
+  const label = asking?.label ?? "";
   return (
     <AlertDialog
-      open={asking !== null}
+      open={open}
       onOpenChange={(next, details) => {
         if (!next) {
           onAnswer(details.returnValue === "confirm");
         }
       }}
     >
-      {asking !== null && (
-        <AlertDialogContent finalFocus={finalFocus}>
-          <AlertDialogTitle>
-            {question?.title ??
-              words.confirm(
-                asking.label,
-                count,
-                count === 1 ? unit.one : unit.other
-              )}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {question?.description ?? words.confirmDetail}
-          </AlertDialogDescription>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{words.cancel}</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" value="confirm">
-              {asking.label}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      )}
+      <AlertDialogContent finalFocus={() => focusAfter(asking?.seat ?? null)}>
+        <AlertDialogTitle>
+          {question?.title ??
+            words.confirm(label, count, count === 1 ? unit.one : unit.other)}
+        </AlertDialogTitle>
+        <AlertDialogDescription>
+          {question?.description ?? words.confirmDetail}
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{words.cancel}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" value="confirm">
+            {label}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
     </AlertDialog>
   );
 };
@@ -2932,8 +2924,15 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const unit = props.unit ?? words.unit;
   const { model, holder } = useDataTable(props);
   const view: View<Row> = { model, props, words, unit };
-  const ctx: Ctx<Row> = view;
-  const [asking, setAsking] = useState<DataTableAction | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [askOpen, setAskOpen] = useState(false);
+  const ctx: Ctx<Row> = {
+    ...view,
+    ask: (question) => {
+      setAsking(question);
+      setAskOpen(true);
+    },
+  };
   const { kept, arrived } = useLoading(holder, props.loading === true);
   useView(view);
   const endRef = useEnd(view);
@@ -2969,6 +2968,18 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
     }
     const toast = props.toaster ?? pageToast;
     toast(said, undo && { action: { label: words.undo, onAction: undo } });
+  };
+  // What takes the bar away with the selection (an action done at once, Clear) closes no popup that
+  // could hand focus on: once the change is drawn, and only when focus went with it, it goes where
+  // the table's chooser says, as after a row's menu or the confirm.
+  const leaveBar = (change: () => void) => {
+    flushSync(change);
+    const active = document.activeElement;
+    if (active === null || active === document.body || !active.isConnected) {
+      focusAfter({ trigger: null, root: holder.current })?.focus({
+        preventScroll: true,
+      });
+    }
   };
   // Export: the rows found, every page, in the columns shown.
   const handleExport = () => {
@@ -3022,10 +3033,26 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
               ctx={ctx}
               fields={fields}
               onAct={(action) => {
-                handleAct(action);
-                keepFocus(holder.current);
+                leaveBar(() => {
+                  handleAct(action);
+                });
               }}
-              onAsk={setAsking}
+              onAsk={(action, from) => {
+                ctx.ask({
+                  label: action.label,
+                  question: action.confirm,
+                  count: model.own.selected.length,
+                  run: () => {
+                    handleAct(action);
+                  },
+                  seat: { trigger: from, root: holder.current },
+                });
+              }}
+              onClear={() => {
+                leaveBar(() => {
+                  model.table.resetRowSelection(true);
+                });
+              }}
               onExport={handleExport}
             />
           )}
@@ -3077,28 +3104,12 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
           <Confirm
             ctx={ctx}
             asking={asking}
-            // Kept, the bar is still there: back to the button that asked, which a press does not
-            // focus in every browser. Done, the bar has gone: where a row's menu would give it.
-            finalFocus={() => {
-              const root = holder.current;
-              const named = words.withChosen(unit.other);
-              const bar = [
-                ...(root?.querySelectorAll("fieldset") ?? none),
-              ].find((each) => each.getAttribute("aria-label") === named);
-              return bar === undefined
-                ? focusAfter({ trigger: undefined, root })
-                : [...bar.querySelectorAll("button")].find(
-                    (each) => each.textContent.trim() === asking?.label
-                  );
-            }}
+            open={askOpen}
             onAnswer={(yes) => {
-              if (yes && asking !== null) {
-                // A bar's action as any other; the dialog's own check after it is skipped when
-                // the action's toast opens.
-                handleAct(asking);
-                keepFocus(holder.current);
+              if (yes) {
+                asking?.run();
               }
-              setAsking(null);
+              setAskOpen(false);
             }}
           />
         </>

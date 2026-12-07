@@ -205,10 +205,10 @@ test("opened by `open` with no trigger, focus goes back to the opener", async ({
   }
 });
 
-test("mounted only while open, it gives focus back to the opener as it leaves", async ({
+test("opened by `open`, closed by Escape, its own button or the shade, it gives focus back to the opener", async ({
   page,
 }) => {
-  await openExample(page, "drawer", "mounted");
+  await openExample(page, "drawer", "by-prop");
   const ask = page.getByRole("button", { name: "Ask" });
   for (const how of ["Escape", "Not yet", "shade"]) {
     // oxlint-disable-next-line no-await-in-loop -- one way of closing after the other
@@ -305,4 +305,18 @@ test("an agent hears a failed action in its words, and the drawer stays open", a
   await expect(
     drawer.getByRole("button", { name: "Could not send" })
   ).toBeVisible();
+});
+
+test("when its yes empties a list, focus goes to the empty state's button drawn in the list's place", async ({
+  page,
+}) => {
+  await openExample(page, "drawer", "empties");
+  await page.getByRole("button", { name: "Delete Quarterly summary" }).focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("dialog");
+  await panel
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(panel).toBeHidden();
+  await expect(page.getByRole("button", { name: "Restore" })).toBeFocused();
 });

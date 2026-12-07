@@ -300,17 +300,43 @@ for (const { label, error } of inFields) {
 }
 
 /**
- * The body the form-script example's form posts, caught: the page is answered first, then `body`
- * settles.
+ * The body a form-script example's form posts (`component`'s), caught: the page is answered first,
+ * then `body` settles.
  */
-const sentFrom = async (page: Page) => {
+const sentFrom = async (page: Page, component: string) => {
   const sent = Promise.withResolvers<string>();
-  await page.route("**/examples/file-upload/sent", async (route) => {
+  await page.route(`**/examples/${component}/sent`, async (route) => {
     const body = route.request().postDataBuffer()?.toString("latin1") ?? "";
     await route.fulfill({ body: "Sent", contentType: "text/plain" });
     sent.resolve(body);
   });
   return { body: sent.promise };
+};
+
+/**
+ * Keeps the page when `form` goes, and returns what it sends: each file in the form's data set as
+ * "<its name> <its file's name>", read as the browser builds it when the form goes (an intercepted
+ * request carries no body once its files are ones the page set). An input with no file chosen
+ * sends an empty part, as the browser's own input does: "<its name> " with no file's name.
+ */
+const sentByForm = async (form: Locator) => {
+  await form.evaluate((each: HTMLFormElement) => {
+    each.addEventListener("submit", (event) => {
+      event.preventDefault();
+      each.dataset.sent = JSON.stringify(
+        [...new FormData(each).entries()].flatMap(([name, value]) =>
+          value instanceof File ? [`${name} ${value.name}`] : []
+        )
+      );
+    });
+  });
+  return async () => {
+    await expect(form).toHaveAttribute("data-sent");
+    const parts: unknown = JSON.parse(
+      (await form.getAttribute("data-sent")) ?? ""
+    );
+    return parts;
+  };
 };
 
 /** Each file part a multipart body holds, as "<its name> <its file's name>", in order. */
@@ -326,18 +352,7 @@ test("once the script runs, a form sends each chosen file once under its Field's
 }) => {
   await openExample(page, "file-upload", "form-script");
   const form = page.locator("form");
-  // What the form sends, read from the form's data set as the browser builds it when the form goes
-  // (an intercepted request carries no body once its files are ones the page set), the page kept.
-  await form.evaluate((each: HTMLFormElement) => {
-    each.addEventListener("submit", (event) => {
-      event.preventDefault();
-      each.dataset.sent = JSON.stringify(
-        [...new FormData(each).entries()].flatMap(([name, value]) =>
-          value instanceof File ? [`${name} ${value.name}`] : []
-        )
-      );
-    });
-  });
+  const sent = await sentByForm(form);
   // Required and empty: the form does not go.
   expect(
     await form.evaluate((each: HTMLFormElement) => each.checkValidity())
@@ -374,10 +389,7 @@ test("once the script runs, a form sends each chosen file once under its Field's
     await form.evaluate((each: HTMLFormElement) => each.checkValidity())
   ).toBe(true);
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(form).toHaveAttribute("data-sent");
-  expect(
-    JSON.parse((await form.getAttribute("data-sent")) ?? "")
-  ).toStrictEqual([
+  expect(await sent()).toStrictEqual([
     "contracts signed.pdf",
     "contracts annex.pdf",
     "cover letter.pdf",
@@ -466,7 +478,7 @@ test.describe("before the script runs", () => {
   test("a form sends each chosen file once, under its Field's name, and a required upload holds it until a file is chosen", async ({
     page,
   }) => {
-    const sent = await sentFrom(page);
+    const sent = await sentFrom(page, "file-upload");
     await page.goto(
       new URL("/examples/file-upload/form-script", process.env.BASE_URL).href
     );
@@ -1129,4 +1141,191 @@ test("a refusal of a file with a long unbroken name breaks inside its box", asyn
   expect(
     await errors.evaluate((list) => list.scrollWidth <= list.clientWidth)
   ).toBe(true);
+});
+
+test("once the script runs, an image upload's picture goes with its form, and nothing from one that saves its own", async ({
+  page,
+}) => {
+  await openExample(page, "image-upload", "form-script");
+  const sent = await sentByForm(page.locator("form"));
+  await choose(page, "Your picture Add a picture", [
+    file("face.png", "image/png", 2000),
+  ]);
+  await choose(page, "Logo Add a picture", [
+    file("mark.png", "image/png", 2000),
+  ]);
+  await choose(page, "Cover Add a picture", [
+    file("cover.png", "image/png", 2000),
+  ]);
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Saved$/u })
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "Send" }).click();
+  // The cover goes under its own name, not its Field's.
+  expect(await sent()).toStrictEqual([
+    "picture face.png",
+    "cover-file cover.png",
+  ]);
+});
+
+test("a picture chosen before the page wakes is kept as it wakes, and goes with the form", async ({
+  page,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "form-script");
+  await page
+    .locator("[data-slot=image-upload-input]")
+    .first()
+    .setInputFiles([file("face.png", "image/png", 2000)]);
+  await wake();
+  const sent = await sentByForm(page.locator("form"));
+  // The well shows it, and its name says it is there to change.
+  await expect(
+    page.getByRole("button", { name: "Your picture Change picture" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Send" }).click();
+  // The cover, with no picture, sends its empty part as the browser's own input does.
+  expect(await sent()).toStrictEqual(["picture face.png", "cover-file "]);
+});
+
+test("a picture chosen before the page wakes in a well that saves its own is saved as it wakes, and the form sends nothing of it", async ({
+  page,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "form-script");
+  await page
+    .locator("[data-slot=image-upload-input]")
+    .nth(1)
+    .setInputFiles([file("mark.png", "image/png", 2000)]);
+  await wake();
+  const sent = await sentByForm(page.locator("form"));
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Saved$/u })
+  ).toHaveCount(1);
+  await expect(
+    page.getByRole("button", { name: "Logo Change picture" })
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Send" }).click();
+  expect(await sent()).toStrictEqual(["picture ", "cover-file "]);
+});
+
+/** Puts the example's form back as it came, as its reset button does. */
+const resetForm = async (page: Page) => {
+  await page.locator("form").evaluate((form: HTMLFormElement) => {
+    form.reset();
+  });
+};
+
+test("a form reset takes a chosen picture out of its well, and it no longer goes with the form", async ({
+  page,
+}) => {
+  await openExample(page, "image-upload", "form-script");
+  const sent = await sentByForm(page.locator("form"));
+  await choose(page, "Your picture Add a picture", [
+    file("face.png", "image/png", 2000),
+  ]);
+  const well = page.locator("[data-slot=image-upload]").first();
+  await expect(well.locator("img")).toHaveCount(1);
+  await resetForm(page);
+  await expect(
+    page.getByRole("button", { name: "Your picture Add a picture" })
+  ).toBeVisible();
+  await expect(well.locator("img")).toHaveCount(0);
+  await page.getByRole("button", { name: "Send" }).click();
+  expect(await sent()).toStrictEqual(["picture ", "cover-file "]);
+});
+
+test("a form reset takes out a picture chosen before the page woke", async ({
+  page,
+}) => {
+  const wake = await openExampleAsleep(page, "image-upload", "form-script");
+  await page
+    .locator("[data-slot=image-upload-input]")
+    .first()
+    .setInputFiles([file("face.png", "image/png", 2000)]);
+  await wake();
+  await expect(
+    page.getByRole("button", { name: "Your picture Change picture" })
+  ).toBeVisible();
+  await resetForm(page);
+  await expect(
+    page.getByRole("button", { name: "Your picture Add a picture" })
+  ).toBeVisible();
+  await expect(
+    page.locator("[data-slot=image-upload]").first().locator("img")
+  ).toHaveCount(0);
+});
+
+test("a form reset clears an image upload's refusal with the picture it refused to replace", async ({
+  page,
+}) => {
+  await openExample(page, "image-upload", "form-script");
+  await choose(page, "Your picture Add a picture", [
+    file("face.png", "image/png", 2000),
+  ]);
+  await choose(page, "Your picture Change picture", [
+    file("notes.txt", "text/plain", 200),
+  ]);
+  const refusal = page.locator("[data-slot=image-upload-error]");
+  await expect(refusal).toHaveCount(1);
+  await resetForm(page);
+  await expect(refusal).toHaveCount(0);
+});
+
+/**
+ * How an element looks: how see-through it is drawn (1 for not at all), and the pointer over its
+ * middle, as whatever is on top there sets it.
+ */
+const lookOf = async (element: Locator) =>
+  await element.evaluate((each) => {
+    each.scrollIntoView({ block: "center" });
+    const box = each.getBoundingClientRect();
+    const top = document.elementFromPoint(
+      box.x + box.width / 2,
+      box.y + box.height / 2
+    );
+    return {
+      opacity: Number(getComputedStyle(each).opacity),
+      pointer: top === null ? "" : getComputedStyle(top).cursor,
+    };
+  });
+
+for (const [by, at, name] of [
+  ["its Field", 2, "Badge Add a picture"],
+  ["a fieldset", 4, "Stamp Add a picture"],
+] as const) {
+  test(`an image upload out of use by ${by} looks it before the page wakes as it does after`, async ({
+    page,
+  }) => {
+    const wake = await openExampleAsleep(page, "image-upload", "form-script");
+    // Before: the well round the browser's own input. After: the well, a button.
+    const asleep = await lookOf(
+      page.locator("[data-slot=image-upload-input]").nth(at).locator("..")
+    );
+    await wake();
+    const awake = await lookOf(page.getByRole("button", { name }));
+    expect(awake.opacity).toBeLessThan(1);
+    expect(awake.pointer).toBe("not-allowed");
+    expect(asleep).toStrictEqual(awake);
+  });
+}
+
+test.describe("an image upload before the script runs", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("its form sends the picture that goes with it, and nothing from one that saves its own", async ({
+    page,
+  }) => {
+    const sent = await sentFrom(page, "image-upload");
+    await page.goto(
+      new URL("/examples/image-upload/form-script", process.env.BASE_URL).href
+    );
+    const inputs = page.locator("[data-slot=image-upload-input]");
+    await inputs.nth(0).setInputFiles([file("face.png", "image/png", 2000)]);
+    await inputs.nth(1).setInputFiles([file("mark.png", "image/png", 2000)]);
+    await inputs.nth(3).setInputFiles([file("cover.png", "image/png", 2000)]);
+    await page.getByRole("button", { name: "Send" }).click();
+    expect(partsOf(await sent.body)).toStrictEqual([
+      "picture face.png",
+      "cover-file cover.png",
+    ]);
+  });
 });
