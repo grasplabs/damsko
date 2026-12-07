@@ -1,7 +1,8 @@
 // A conversation a spec drives (tests/message-scroller.spec.ts): a long history, and
 // `window.messageScrollerScript` to send a turn as the person, to write the assistant's answer, to
-// draw older turns above the history and to swap in another conversation in the same log, so a spec
-// can send while scrolled up, stream into an answer being read, read back, or open another chat.
+// draw older turns above the history, to take a turn out as a chat drops one and to swap in another
+// conversation in the same log, so a spec can send while scrolled up, stream into an answer being
+// read, read back, or open another chat.
 "use client";
 
 import {
@@ -25,6 +26,7 @@ declare global {
       send: () => void;
       answer: (text: string) => void;
       older: () => void;
+      remove: (messageId: string) => void;
       other: () => void;
     };
   }
@@ -63,6 +65,9 @@ export default function MessageScrollerScript() {
           }),
           ...was,
         ]);
+      },
+      remove: (messageId) => {
+        setTurns((was) => was.filter((turn) => turn.id !== messageId));
       },
       other: () => {
         setTurns(
