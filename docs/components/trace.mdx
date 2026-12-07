@@ -24,6 +24,12 @@ Put the `TraceLine` in a `TraceCollapsibleTrigger` and the detail in `TraceColla
 
 <Stage path="trace/commit" label="A row that opens" />
 
+## A quiet line over an answer
+
+`size="sm"` sets a trace in the small text, its steps a little closer, its trigger as tall as its words and grey when open too, for a line over an answer that outweighs it. A Trace inside another takes the outer one's size unless it sets its own. A row's chevron points down while it is closed and up once it is open, at every size, as every disclosure in the kit does.
+
+<Stage path="trace/small" label="A quiet line over an answer" />
+
 ## A plan
 
 When every step is known before the work starts, show them all from the start: the ones not begun are `pending`. The row's line holds the goal as its title and the progress as its description, and is `running` while the plan is worked through.
@@ -126,6 +132,30 @@ A line is said once, when its status changes after it was drawn: when it finishe
       tokens: ["muted-foreground", "foreground", "accent", "control-sm"],
     },
     {
+      group: "Small",
+      key: "Words",
+      value: "{text-xs} / {text-xs-line}",
+      note: '`size="sm"`',
+    },
+    {
+      group: "Small",
+      key: "Steps",
+      value: "{space-1} above and below each step and each row among them",
+    },
+    {
+      group: "Small",
+      key: "Trigger",
+      value:
+        "As tall as its words, grey when open too, the chevron {space-1} after them at three quarters of {icon-sm}",
+      tokens: ["muted-foreground"],
+    },
+    {
+      group: "Small",
+      key: "Failed",
+      value: "Its words in red",
+      tokens: ["destructive"],
+    },
+    {
       group: "Row that opens",
       key: "In a card",
       value:
@@ -137,6 +167,15 @@ A line is said once, when its status changes after it was drawn: when it finishe
 <Rows
   title="Behaviour"
   rows={[
+    {
+      key: "Chevron",
+      value: "Points down while closed and turns up as it opens, at every size",
+    },
+    {
+      key: "Size",
+      value:
+        "A Trace inside another takes the outer one's size unless it sets its own",
+    },
     {
       key: "Trigger",
       value: "Click, Enter or Space opens and closes the row.",

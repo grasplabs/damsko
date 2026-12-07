@@ -72,4 +72,12 @@ export const layout = stylex.create({
     // On a touch screen each control's target reaches the middle of the gap to the next.
     "--tap-room-inline": `calc(${space["3"]} / 2)`,
   },
+  // The icon button at each size: far enough apart that each target, the smallest's too, takes a
+  // finger's 44px on a touch screen, reaching the middle of the gap to the next.
+  sizes: {
+    display: "flex",
+    alignItems: "center",
+    gap: space["4"],
+    "--tap-room-inline": `calc(${space["4"]} / 2)`,
+  },
 });

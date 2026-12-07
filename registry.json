@@ -2703,7 +2703,8 @@
         "@ui-sdk/react"
       ],
       "registryDependencies": [
-        "@damsko/lib"
+        "@damsko/lib",
+        "@damsko/tooltip"
       ],
       "docs": "https://damsko.joingrasp.com/components/select",
       "meta": {
@@ -3454,7 +3455,8 @@
         "@ui-sdk/react"
       ],
       "registryDependencies": [
-        "@damsko/lib"
+        "@damsko/lib",
+        "@damsko/tooltip"
       ],
       "docs": "https://damsko.joingrasp.com/components/theme-toggle",
       "meta": {
