@@ -1,18 +1,28 @@
-// Connect API key: connect a service by its key, in one card. Nothing chosen: one line that opens
-// the card, in the serif, the providers as tiles, as many in a row as fit, and under them a quiet
-// line for one that runs at an address of your own. Chosen: its row with Change, an address first when it asks for one, then its key (a
-// SecretInput, read from the form as it is sent and never held in state) and Connect. The product
-// tests the key in `onConnect`: a refusal stands under the key in the service's own words and the
-// key is cleared, as a secret's should be. Connected: its
-// row with the key's last four, Replace key, and Disconnect in its menu, which asks first.
+// Connect API key: connect a service by its key, in one place with no dialog. Nothing chosen: one
+// line that opens it, in the serif, the providers as tiles, as many in a row as fit (or at most
+// `columns`), and under them a quiet line for one that runs at an address of your own. Chosen: its
+// row with Change, which goes back to every provider, an address first when it asks for one, then
+// its key (a SecretInput, read from the form as it is sent and never held in state) with Connect
+// inside the key's field, at its end. The product tests the key in `onConnect`: a refusal stands
+// under the key in the service's own words (or goes to `onRefused`) and the key is cleared, as a
+// secret's should be. Connected: its row with the key's last four, Replace key, and Disconnect in
+// its menu, which asks first.
 //
-//   <ConnectApiKey
-//     title="AI provider"
-//     providers={[{ id: "acme", name: "Acme AI", logo: acmeLogo, placeholder: "sk-…" }]}
-//     connected={saved}
-//     onConnect={async ({ provider, key }) => { await addAndTest(provider, key); }}
-//     onDisconnect={remove}
-//   />
+// It draws no card of its own: the page sets it in one (a Card with the title), or on the page
+// itself where the page's own title already says what a card's would (a step of a setup).
+//
+//   <Card>
+//     <CardHeader><CardTitle level={2}>AI provider</CardTitle></CardHeader>
+//     <CardContent>
+//       <ConnectApiKey
+//         aria-label="AI provider"
+//         providers={[{ id: "acme", name: "Acme AI", logo: acmeLogo, placeholder: "sk-…" }]}
+//         connected={saved}
+//         onConnect={async ({ provider, key }) => { await addAndTest(provider, key); }}
+//         onDisconnect={remove}
+//       />
+//     </CardContent>
+//   </Card>
 //
 // A block: install it and edit it. The providers, their marks and the copy are the product's.
 "use client";
@@ -32,12 +42,6 @@ import {
 } from "../../components/alert-dialog";
 import { BrandIcon } from "../../components/brand-icon";
 import { Button } from "../../components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "../../components/card";
 import { DropdownMenuMore } from "../../components/dropdown-menu";
 import {
   Field,
@@ -45,8 +49,9 @@ import {
   FieldError,
   FieldLabel,
 } from "../../components/field";
-import { Form, FormFooter } from "../../components/form";
+import { Form } from "../../components/form";
 import { Input, SecretInput } from "../../components/input";
+import { InputGroupButton } from "../../components/input-group";
 import {
   Item,
   ItemActions,
@@ -158,12 +163,18 @@ export interface ConnectApiKeyProvider {
 
 /** Every prop a ConnectApiKey takes. */
 export interface ConnectApiKeyProps {
-  /** The card's title ("AI provider"). */
-  title: string;
-  /** One line that opens the card, over the tiles, in the serif. */
+  /** The name of its list of providers, said with it ("AI provider"). */
+  "aria-label": string;
+  /** One line that opens it, over the tiles, in the serif. */
   description?: ReactNode;
   /** The providers, as tiles, in order. */
   providers: readonly ConnectApiKeyProvider[];
+  /**
+   * The most tiles in a row, so four stand two and two, not three and one: so many wherever its
+   * width holds them at a tile's least width (`connect-tile`), fewer where it doesn't, one a row on
+   * a phone. Left out, as many as fit.
+   */
+  columns?: 2 | 3;
   /** The provider connected now, if any: never its key, only the key's last four characters. */
   connected?: { provider: string; last: string } | null;
   /**
@@ -175,8 +186,21 @@ export interface ConnectApiKeyProps {
     key: string;
     address?: string;
   }) => Promise<void>;
+  /**
+   * Where a refused key's reason goes, for a page that says every error in one place of its own (a
+   * bar at its top): given, the reason goes here and nothing stands under the key, which is still
+   * cleared. The block then says only Not connected itself: the page's place for errors says the
+   * reason, so make it a live region (an Alert), and clear it yourself on the next attempt. Left
+   * out, the reason stands under the key.
+   */
+  onRefused?: (reason: string) => void;
   /** Disconnects the connected provider, once asked and answered. Return a Promise to wait on it. */
   onDisconnect?: () => unknown;
+  /**
+   * The key form's id, for a page that also sends it with a button of its own (a setup's Continue,
+   * with `form` set to it).
+   */
+  formId?: string;
   /** What disconnecting loses, in the question before it. */
   disconnectDetail?: ReactNode;
   /** Its words in the product's language; each one left out keeps its English. */
@@ -218,6 +242,18 @@ const styles = stylex.create({
   own: { display: "grid", justifyItems: "start", marginBlockStart: space["3"] },
 });
 
+// At most so many tiles a row, by its own width: a tile is never narrower than the width shared out
+// among them (less the gaps), so no more fit, nor than its least width, so fewer stand where that
+// is wider; as ItemGrid's `columns`.
+const atMost = stylex.create({
+  2: {
+    gridTemplateColumns: `repeat(auto-fit, minmax(min(max(${size.connectTile}, calc((100% - ${space["3"]} * 1) / 2)), 100%), 1fr))`,
+  },
+  3: {
+    gridTemplateColumns: `repeat(auto-fit, minmax(min(max(${size.connectTile}, calc((100% - ${space["3"]} * 2) / 3)), 100%), 1fr))`,
+  },
+});
+
 /** A provider's mark: its logo, or its first letter. */
 const Logo = ({ provider }: { provider: ConnectApiKeyProvider }) => (
   <ItemMedia align="center">
@@ -229,12 +265,16 @@ const Logo = ({ provider }: { provider: ConnectApiKeyProvider }) => (
 const ConnectForm = ({
   provider,
   onConnect,
+  onRefused,
   onChange,
+  formId,
   words,
 }: {
   provider: ConnectApiKeyProvider;
   onConnect: ConnectApiKeyProps["onConnect"];
+  onRefused: ConnectApiKeyProps["onRefused"];
   onChange: () => void;
+  formId: string | undefined;
   words: ConnectApiKeyLabels;
 }) => {
   const [refused, setRefused] = useState<string | null>(null);
@@ -255,13 +295,16 @@ const ConnectForm = ({
       ...(address === undefined ? {} : { address }),
     });
     if (!result.ok && !("busy" in result)) {
-      // The service's own reason under the key, and the key cleared: a secret that did not work
-      // is not kept in the page.
-      setRefused(
+      // The service's own reason under the key (or where the page says its errors), and the key
+      // cleared: a secret that did not work is not kept in the page.
+      const reason =
         result.error instanceof Error && result.error.message !== ""
           ? result.error.message
-          : words.notConnected
-      );
+          : words.notConnected;
+      // The field is marked wrong either way; its words stand under it only when the page has
+      // no place of its own for errors.
+      setRefused(reason);
+      onRefused?.(reason);
       const field =
         form.current?.querySelector<HTMLInputElement>("[type=password]");
       if (field) {
@@ -273,6 +316,7 @@ const ConnectForm = ({
   return (
     <Form
       ref={form}
+      id={formId}
       aria-label={words.connectName(provider.name)}
       onSubmit={(event) => {
         event.preventDefault();
@@ -319,7 +363,10 @@ const ConnectForm = ({
           </Field>
         )}
         {/* Invalid only when refused: left out otherwise, so the browser's own check still says a missing key. */}
-        <Field name="key" {...(refused === null ? {} : { invalid: true })}>
+        <Field
+          name="key"
+          {...(refused === null ? {} : { "data-invalid": true })}
+        >
           <FieldLabel>{words.key}</FieldLabel>
           <SecretInput
             required
@@ -328,21 +375,23 @@ const ConnectForm = ({
             onValueChange={() => {
               setRefused(null);
             }}
-          />
+          >
+            {/* Connect inside the key's field, at its end: the form keeps no row of buttons under
+                it. Only its working state: no words for done or failed, whose widest would set its
+                width (they are said by the action, and a refusal under the key). */}
+            <InputGroupButton
+              type="submit"
+              status={connect.status === "loading" ? "loading" : "idle"}
+            >
+              {words.connect}
+            </InputGroupButton>
+          </SecretInput>
           <FieldDescription>{words.keyNote}</FieldDescription>
           <FieldError match="valueMissing">{words.keyMissing}</FieldError>
-          {refused !== null && <FieldError match>{refused}</FieldError>}
+          {refused !== null && onRefused === undefined && (
+            <FieldError match>{refused}</FieldError>
+          )}
         </Field>
-        <FormFooter align="start">
-          <Button
-            type="submit"
-            status={connect.status}
-            successText={words.connected}
-            errorText={words.notConnected}
-          >
-            {words.connect}
-          </Button>
-        </FormFooter>
       </div>
     </Form>
   );
@@ -445,14 +494,17 @@ const Connected = ({
   );
 };
 
-/** Connect a service by its key, in one card: the tiles, the form, the connected row. */
+/** Connect a service by its key, in one place: the tiles, the form, the connected row. */
 export const ConnectApiKey = ({
-  title,
+  "aria-label": listLabel,
   description,
   providers,
+  columns,
   connected,
   onConnect,
+  onRefused,
   onDisconnect,
+  formId,
   disconnectDetail,
   labels,
   style,
@@ -484,135 +536,131 @@ export const ConnectApiKey = ({
       buttons?.[next]?.focus();
     }
   }, [view]);
-  // Change: back to the tile it came from; while a key is replaced, back to Replace key.
   // The tiles first, then the lines of those that run at an address of your own: the order the
   // buttons stand in.
   const tiles = providers.filter((provider) => provider.address !== true);
   const lines = providers.filter((provider) => provider.address === true);
   const placeOf = (id: string | null) =>
     [...tiles, ...lines].findIndex((provider) => provider.id === id);
+  // Change: back to every provider, also while a key is replaced, so another one can be chosen.
+  // The focus goes to the tile it came from.
   const change = () => {
-    focusNext.current = replacing ? "replace" : placeOf(chosen);
-    setReplacing(false);
+    focusNext.current = placeOf(chosen);
     setChosen(null);
   };
   return (
-    <Card style={style}>
-      <CardHeader>
-        <CardTitle level={2}>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div ref={body} data-slot="connect-api-key">
-          {live !== undefined &&
-            connected !== undefined &&
-            connected !== null && (
-              <Connected
-                provider={live}
-                last={connected.last}
-                onReplace={() => {
-                  setReplacing(true);
-                  setChosen(connected.provider);
-                }}
-                onDisconnect={
-                  onDisconnect === undefined
-                    ? undefined
-                    : async () => {
-                        // Once it is gone, the focus goes to its tile.
-                        focusNext.current = placeOf(connected.provider);
-                        try {
-                          await onDisconnect();
-                        } catch (error) {
-                          focusNext.current = null;
-                          throw error;
-                        }
-                      }
+    <div ref={body} data-slot="connect-api-key" {...stylex.props(style)}>
+      {live !== undefined && connected !== undefined && connected !== null && (
+        <Connected
+          provider={live}
+          last={connected.last}
+          onReplace={() => {
+            setReplacing(true);
+            setChosen(connected.provider);
+          }}
+          onDisconnect={
+            onDisconnect === undefined
+              ? undefined
+              : async () => {
+                  // Once it is gone, the focus goes to its tile.
+                  focusNext.current = placeOf(connected.provider);
+                  try {
+                    await onDisconnect();
+                  } catch (error) {
+                    focusNext.current = null;
+                    throw error;
+                  }
                 }
-                disconnectDetail={disconnectDetail}
-                words={words}
-              />
+          }
+          disconnectDetail={disconnectDetail}
+          words={words}
+        />
+      )}
+      {live === undefined && form !== undefined && (
+        <ConnectForm
+          provider={form}
+          onConnect={async (choice) => {
+            // Once connected, the focus goes to Replace key, in the row that says so.
+            focusNext.current = "replace";
+            try {
+              await onConnect(choice);
+            } catch (error) {
+              focusNext.current = null;
+              throw error;
+            }
+            setReplacing(false);
+            setChosen(null);
+          }}
+          onRefused={onRefused}
+          onChange={change}
+          formId={formId}
+          words={words}
+        />
+      )}
+      {live === undefined && form === undefined && (
+        <>
+          {description !== undefined && (
+            <div {...stylex.props(styles.lead)}>
+              <Text variant="display" size="lg">
+                {description}
+              </Text>
+            </div>
+          )}
+          <ul
+            // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role once its markers are hidden
+            role="list"
+            aria-label={listLabel}
+            {...stylex.props(
+              styles.tiles,
+              columns !== undefined && atMost[columns]
             )}
-          {live === undefined && form !== undefined && (
-            <ConnectForm
-              provider={form}
-              onConnect={async (choice) => {
-                // Once connected, the focus goes to Replace key, in the row that says so.
-                focusNext.current = "replace";
-                try {
-                  await onConnect(choice);
-                } catch (error) {
-                  focusNext.current = null;
-                  throw error;
-                }
-                setReplacing(false);
-                setChosen(null);
-              }}
-              onChange={change}
-              words={words}
-            />
+          >
+            {tiles.map((provider) => (
+              <li key={provider.id} {...stylex.props(styles.tile)}>
+                <Item
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setChosen(provider.id);
+                  }}
+                >
+                  <Logo provider={provider} />
+                  <ItemContent>
+                    <ItemTitle>{provider.name}</ItemTitle>
+                    {provider.region !== undefined && (
+                      <ItemDescription>
+                        <span {...stylex.props(styles.region)}>
+                          {provider.region.icon}
+                          <span {...stylex.props(styles.regionName)}>
+                            {provider.region.label}
+                          </span>
+                        </span>
+                      </ItemDescription>
+                    )}
+                  </ItemContent>
+                </Item>
+              </li>
+            ))}
+          </ul>
+          {lines.length > 0 && (
+            <div {...stylex.props(styles.own)}>
+              {lines.map((provider) => (
+                <Button
+                  key={provider.id}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setChosen(provider.id);
+                  }}
+                >
+                  <Icon icon={PlusIcon} />
+                  {provider.addressLabel ?? provider.name}
+                </Button>
+              ))}
+            </div>
           )}
-          {live === undefined && form === undefined && (
-            <>
-              {description !== undefined && (
-                <div {...stylex.props(styles.lead)}>
-                  <Text variant="display" size="lg">
-                    {description}
-                  </Text>
-                </div>
-              )}
-              <ul
-                // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role once its markers are hidden
-                role="list"
-                aria-label={title}
-                {...stylex.props(styles.tiles)}
-              >
-                {tiles.map((provider) => (
-                  <li key={provider.id} {...stylex.props(styles.tile)}>
-                    <Item
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setChosen(provider.id);
-                      }}
-                    >
-                      <Logo provider={provider} />
-                      <ItemContent>
-                        <ItemTitle>{provider.name}</ItemTitle>
-                        {provider.region !== undefined && (
-                          <ItemDescription>
-                            <span {...stylex.props(styles.region)}>
-                              {provider.region.icon}
-                              <span {...stylex.props(styles.regionName)}>
-                                {provider.region.label}
-                              </span>
-                            </span>
-                          </ItemDescription>
-                        )}
-                      </ItemContent>
-                    </Item>
-                  </li>
-                ))}
-              </ul>
-              {lines.length > 0 && (
-                <div {...stylex.props(styles.own)}>
-                  {lines.map((provider) => (
-                    <Button
-                      key={provider.id}
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setChosen(provider.id);
-                      }}
-                    >
-                      <Icon icon={PlusIcon} />
-                      {provider.addressLabel ?? provider.name}
-                    </Button>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        </>
+      )}
+    </div>
   );
 };
