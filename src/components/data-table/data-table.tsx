@@ -96,6 +96,12 @@ import { Button } from "../button";
 import { Checkbox } from "../checkbox";
 import type { CheckedState } from "../checkbox";
 import { DataTableSkeletonRows } from "../data-table-skeleton";
+import type {
+  DataTableSkeletonColumn,
+  DataTableSkeletonRowActions,
+  DataTableSkeletonSort,
+  DataTableSkeletonUnit,
+} from "../data-table-skeleton";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -270,6 +276,32 @@ export interface DataTableUnit {
   other: string;
 }
 
+// DataTableSkeleton declares its own types, so installing it brings none of the table. These hold
+// them to the table's, field for field: a change to either that the other does not share does not
+// compile. `Same` is true only when each is assignable to the other and they have the same fields.
+type Both<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Same<A, B> = Both<A, B> extends true ? Both<keyof A, keyof B> : false;
+type Holds<Check extends true> = Check;
+// oxlint-disable-next-line no-unused-vars -- a check the compiler runs; nothing reads it
+type SkeletonAgrees = [
+  Holds<
+    Same<
+      Pick<DataTableColumn<unknown>, keyof DataTableSkeletonColumn>,
+      DataTableSkeletonColumn
+    >
+  >,
+  Holds<Same<DataTableSort, DataTableSkeletonSort>>,
+  Holds<Same<DataTableUnit, DataTableSkeletonUnit>>,
+  // Any table's row actions, whatever its rows, are what the skeleton takes.
+  Holds<
+    NonNullable<
+      DataTableProps<unknown>["rowActions"]
+    > extends DataTableSkeletonRowActions
+      ? true
+      : false
+  >,
+];
+
 /** What the table says in its rows' place: an Empty's own words, picture and way on. */
 export interface DataTableEmptyState {
   /** A short title: "No reports yet". */
@@ -367,7 +399,7 @@ export interface DataTableProps<Row> {
   filterable?: boolean;
   /** What can be done to the selected rows, in a bar that shows while rows are selected. */
   actions?: readonly DataTableAction[];
-  /** What can be done to one row, in a menu at its end. A row with none has no menu: its cell is empty. */
+  /** What can be done to one row, in a menu at its end. */
   rowActions?: (row: Row) => readonly DataTableRowAction[];
   /**
    * Each row opens a page: its address. The lead column's words become a real link, the whole row
@@ -2411,8 +2443,6 @@ const DataRow = <Row extends RowData>({
   const detail = live ? props.renderDetailPanel : undefined;
   const selected = model.isSelected(row.id);
   const name = model.name(row);
-  // What can be done to this row: none leaves its cell empty, with no menu to open.
-  const rowActions = props.rowActions?.(row.original) ?? none;
   return (
     <>
       <TableRow
@@ -2453,43 +2483,37 @@ const DataRow = <Row extends RowData>({
             detail={detail !== undefined}
           />
         ))}
-        {props.rowActions !== undefined &&
-          (rowActions.length === 0 ? (
-            <TableCell align="end">
-              {/* Where focus finds this row after an action, though it has no menu. */}
-              <span data-row-actions={row.id} />
-            </TableCell>
-          ) : (
-            <TableCell align="end">
-              <span data-row-actions={row.id} {...stylex.props(styles.inLine)}>
-                <DropdownMenu>
-                  <span {...stylex.props(styles.inRow)}>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        aria-label={words.actionsFor(name)}
-                      >
-                        <Icon icon={EllipsisIcon} />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </span>
-                  <DropdownMenuContent align="end">
-                    {rowActions.map((action) => (
-                      <DropdownMenuItem
-                        key={action.label}
-                        onSelect={() => {
-                          ctx.onRowAction(row.id, action);
-                        }}
-                      >
-                        {action.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </span>
-            </TableCell>
-          ))}
+        {props.rowActions !== undefined && (
+          <TableCell align="end">
+            <span data-row-actions={row.id} {...stylex.props(styles.inLine)}>
+              <DropdownMenu>
+                <span {...stylex.props(styles.inRow)}>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={words.actionsFor(name)}
+                    >
+                      <Icon icon={EllipsisIcon} />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </span>
+                <DropdownMenuContent align="end">
+                  {props.rowActions(row.original).map((action) => (
+                    <DropdownMenuItem
+                      key={action.label}
+                      onSelect={() => {
+                        ctx.onRowAction(row.id, action);
+                      }}
+                    >
+                      {action.label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+          </TableCell>
+        )}
       </TableRow>
       {detail !== undefined &&
         model.flags.expanding &&
@@ -2741,52 +2765,6 @@ const focused = () =>
     ? document.activeElement
     : null;
 
-/** Whether an element can take focus back: still on the page, and in use. */
-const usable = (each: HTMLElement | null | undefined): each is HTMLElement =>
-  each?.isConnected === true &&
-  !each.matches(':disabled, [aria-disabled="true"]');
-
-/**
- * What takes focus after an action, in the table at `root`: what held it (`was`), else, after a
- * row's action (`from`: its row and the rows then shown), the nearest thing in use that can take it.
- */
-const focusAfter = (
-  root: HTMLElement | null,
-  was: HTMLElement | null,
-  from: { id: string; ids: string[] } | null
-) => {
-  // A row, by its id: every row of a table with row actions holds its mark, a menu or none.
-  const rowOf = (id: string) =>
-    root
-      ?.querySelector(`[data-row-actions="${CSS.escape(id)}"]`)
-      ?.closest("tr");
-  const actionsOf = (id: string) =>
-    rowOf(id)?.querySelector<HTMLElement>("[data-row-actions] button");
-  const targetOf = (id: string) =>
-    rowOf(id)?.querySelector<HTMLElement>("[data-row-target]");
-  const checkOf = (id: string) =>
-    rowOf(id)?.querySelector<HTMLElement>("[role=checkbox]");
-  // What in another row can take focus: its target, if it opens, else its menu, else its checkbox.
-  const reachOf = (id: string) =>
-    [targetOf(id), actionsOf(id), checkOf(id)].find(usable);
-  const at = from === null ? -1 : from.ids.indexOf(from.id);
-  const beside = [
-    ...(from?.ids.slice(at + 1) ?? none),
-    ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
-  ]
-    .map(reachOf)
-    .find(usable);
-  return [
-    was,
-    from === null ? undefined : actionsOf(from.id),
-    from === null ? undefined : targetOf(from.id),
-    beside,
-    root?.querySelector<HTMLElement>("thead [role=checkbox]"),
-    root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]"),
-    root?.querySelector<HTMLElement>("table"),
-  ].find(usable);
-};
-
 /** A Table that sorts, searches, selects rows and pages through them. */
 export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const { "aria-label": label, pageSize } = props;
@@ -2795,18 +2773,13 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const unit = props.unit ?? words.unit;
   const { model, holder } = useDataTable(props);
   // Focus never falls back to the page after an action. What held focus when an action was asked
-  // or done takes it back once the change is drawn. A row's action gives it to its row's actions
-  // (its target, when the action left it none), or, when the action took the row away, to the next
-  // row that has either (its target first) or its checkbox, else the one before; a row with none is
-  // passed. If that is gone too (the bar leaves when nothing is selected any more), the head's
-  // checkbox takes it, the nearest control that is always there, else the table's own box, else the
-  // table itself. Nothing out of use takes it.
+  // or done takes it back once the change is drawn. A row's action gives it to its row's actions,
+  // or, when the action took the row away, to the next row's (its target, if it opens), else the
+  // one before. If that is gone too (the bar leaves when nothing is selected any more), the head's
+  // checkbox takes it, the nearest control that is always there, else the table's own box.
   const back = useRef<HTMLElement | null>(null);
   const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
   const settle = useRef(false);
-  // A row's action that changes nothing still draws the table again, so focus settles now, not at
-  // some later change.
-  const [, redraw] = useState(0);
   useEffect(() => {
     if (!settle.current) {
       return;
@@ -2816,11 +2789,25 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
     const from = rowBack.current;
     back.current = null;
     rowBack.current = null;
-    const next = focusAfter(holder.current, was, from);
-    // The table itself takes focus from a script only (out of the Tab order), and says its name.
-    if (next?.tagName === "TABLE") {
-      next.tabIndex = -1;
-    }
+    const root = holder.current;
+    const actionsOf = (id: string) =>
+      root?.querySelector<HTMLElement>(
+        `[data-row-actions="${CSS.escape(id)}"] button`
+      );
+    const at = from === null ? -1 : from.ids.indexOf(from.id);
+    const beside = [
+      ...(from?.ids.slice(at + 1) ?? none),
+      ...(from?.ids.slice(0, Math.max(at, 0)).toReversed() ?? none),
+    ]
+      .map(actionsOf)
+      .find((each) => each !== null && each !== undefined);
+    const next =
+      (was?.isConnected === true ? was : undefined) ??
+      (from === null ? undefined : actionsOf(from.id)) ??
+      beside?.closest("tr")?.querySelector<HTMLElement>("[data-row-target]") ??
+      beside ??
+      root?.querySelector<HTMLElement>("thead [role=checkbox]") ??
+      root?.querySelector<HTMLElement>("[data-slot=table-container][tabindex]");
     next?.focus({ preventScroll: true });
   });
   const view: View<Row> = { model, props, words, unit };
@@ -2832,7 +2819,6 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
         ids: model.table.getRowModel().rows.map((row) => row.id),
       };
       settle.current = true;
-      redraw((count) => count + 1);
       action.onSelect();
     },
   };

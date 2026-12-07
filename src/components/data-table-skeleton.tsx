@@ -5,8 +5,9 @@
 // `defaultSort`, `density`, `pageSize`, `unit`, `selectable` and `rowActions`: a page hands both the
 // same, and the columns it shows at first. The table's bar (search, filters, View, export) is the
 // page's to place. Nothing in it can be pressed or reached until the table is there (`inert`).
-// DataTableSkeletonRows is its rows alone, which DataTable draws while it is `loading`. It takes
-// only types from DataTable, so a page that waits for the table's code does not load it.
+// DataTableSkeletonRows is its rows alone, which DataTable draws while it is `loading`. Its types
+// are its own, so installing it brings none of the table: DataTable holds its own types to them
+// (src/components/data-table/data-table.tsx), so the two cannot drift.
 //
 //   <DataTableSkeleton
 //     aria-label="Members"
@@ -28,12 +29,6 @@ import { visuallyHidden } from "../lib/styles";
 import { size, space } from "../lib/tokens.stylex";
 import type { LayoutStyle } from "../lib/utils";
 import { skeletonVars } from "../lib/vars.stylex";
-import type {
-  DataTableColumn,
-  DataTableProps,
-  DataTableSort,
-  DataTableUnit,
-} from "./data-table";
 import { Skeleton } from "./skeleton";
 import {
   Table,
@@ -45,11 +40,45 @@ import {
 } from "./table";
 import type { TableDensity, TablePin } from "./table";
 
-/** A column as the skeleton reads it: the fields of DataTableColumn that shape its head and rows. */
-export type DataTableSkeletonColumn = Pick<
-  DataTableColumn<unknown>,
-  "id" | "header" | "align" | "sortable" | "skeleton" | "hideBelow"
->;
+/**
+ * A column as the skeleton reads it: the fields of the table's column (DataTableColumn) that shape
+ * its head and rows, so the table's own columns can be handed to it.
+ */
+export interface DataTableSkeletonColumn {
+  /** A short, unique name for the column in code ("pages"). */
+  id: string;
+  /** The column's name in its head, short and in sentence case ("Last edited"). */
+  header: string;
+  /** `end` for figures, so they line up. @default "start" */
+  align?: "start" | "end";
+  /** Its name is the sort's button, as the table's is. @default false */
+  sortable?: boolean;
+  /**
+   * Its shape while waiting: `person` waits as a person's cell does, a picture's circle and two
+   * lines (a name and its email), so the row stands as tall as it will.
+   * @default "line"
+   */
+  skeleton?: "line" | "person";
+  /** It goes when the table's own box is narrower than the `sm` (40rem) or `md` (48rem) breakpoint. */
+  hideBelow?: "sm" | "md";
+}
+
+/** The order the table starts in, as the table's own `defaultSort` (DataTableSort). */
+export interface DataTableSkeletonSort {
+  /** The column's `id`. */
+  key: string;
+  /** Low to high, or high to low. */
+  order: "ascending" | "descending";
+}
+
+/** What a row is called, one and many, as the table's own `unit` (DataTableUnit). */
+export interface DataTableSkeletonUnit {
+  one: string;
+  other: string;
+}
+
+/** The table's own `rowActions`, whatever its rows are: the skeleton only reads that it is given. */
+export type DataTableSkeletonRowActions = (row: never) => readonly unknown[];
 
 const styles = stylex.create({
   // The table's box, as DataTable's.
@@ -193,17 +222,17 @@ export interface DataTableSkeletonProps {
   /** The columns the table shows at first, in order: their names, sides and shapes while waiting. */
   columns: readonly DataTableSkeletonColumn[];
   /** The order the table starts in, as the table's own: its columns' heads show it. */
-  defaultSort?: DataTableSort | readonly DataTableSort[];
+  defaultSort?: DataTableSkeletonSort | readonly DataTableSkeletonSort[];
   /** How much room a row has, as the table's own. @default "default" */
   density?: TableDensity;
   /** How many rows a page of the table holds: as many placeholders stand. @default 5 */
   pageSize?: number;
   /** What a row is called, as the table's own. */
-  unit?: DataTableUnit;
+  unit?: DataTableSkeletonUnit;
   /** A checkbox's column first, as the table has with `selectable`. @default false */
   selectable?: boolean;
   /** The table's own `rowActions`: given, an actions column stands last, as the table's does. */
-  rowActions?: DataTableProps<never>["rowActions"];
+  rowActions?: DataTableSkeletonRowActions;
   /** Its size and place in the page's layout, as the table's own. */
   style?: LayoutStyle;
 }
@@ -221,13 +250,13 @@ export const DataTableSkeleton = ({
   style,
 }: DataTableSkeletonProps) => {
   const { dataTable: words } = useI18n();
-  let sort: readonly DataTableSort[] = [];
+  let sort: readonly DataTableSkeletonSort[] = [];
   if (defaultSort !== undefined) {
     sort = "key" in defaultSort ? [defaultSort] : defaultSort;
   }
   return (
     // A region named as the table, so its name is there while the table under it is not (inert);
-    // its status stands outside what is busy, so it is said, as UI SDK's lists and their status.
+    // its status stands outside the inert table, so it is said.
     <section
       data-slot="data-table-skeleton"
       aria-label={label}

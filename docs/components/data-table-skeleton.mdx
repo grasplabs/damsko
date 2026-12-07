@@ -94,9 +94,25 @@ The table's bar (search, filters, View, export, the selection's actions) is not 
   source="src/components/data-table-skeleton.tsx"
   type="DataTableSkeletonProps"
 />
-`DataTableSkeletonColumn` is the fields of `DataTableColumn` named above, and
-`DataTableSort` is the table's own: both are in [Data
-table](/components/data-table)'s API.
+Its types are its own, so installing it brings none of the table, and each is
+held to the table's (a change to one that the other does not share does not
+compile): a page hands both the same columns, order, unit and `rowActions`.
+
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonColumn"
+  label="DataTableSkeletonColumn"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonSort"
+  label="DataTableSkeletonSort"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonUnit"
+  label="DataTableSkeletonUnit"
+/>
 
 <Props
   source="src/components/data-table-skeleton.tsx"

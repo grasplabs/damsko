@@ -1377,6 +1377,9 @@
       "DataTableSkeleton",
       "DataTableSkeletonProps",
       "DataTableSkeletonColumn",
+      "DataTableSkeletonSort",
+      "DataTableSkeletonUnit",
+      "DataTableSkeletonRowActions",
       "DataTableSkeletonRows",
       "DataTableSkeletonRowsProps"
     ]

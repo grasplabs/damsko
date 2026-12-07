@@ -1174,7 +1174,6 @@
         "@stylexjs/stylex"
       ],
       "registryDependencies": [
-        "@damsko/data-table",
         "@damsko/lib",
         "@damsko/skeleton",
         "@damsko/table"
