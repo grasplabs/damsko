@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   hasFocusRing,
@@ -382,9 +382,10 @@ const zoneLook = async (page: Page) =>
   });
 
 /** Files held over the dropzone, as a drag from the desktop brings them. */
-const dragOver = async (page: Page, type: string) => {
+const dragOver = async (page: Page, type: string, at = 0) => {
   await page
     .locator("[data-slot=file-input-dropzone]")
+    .nth(at)
     .evaluate((zone, kind) => {
       const data = new DataTransfer();
       data.items.add(new File(["x"], "held", { type: kind }));
@@ -508,4 +509,92 @@ test("in forced colours Choose files keeps the system's link colour under its wo
   await expect(words).toHaveCSS("text-decoration-color", linkText);
   await words.hover();
   await expect(words).toHaveCSS("text-decoration-color", linkText);
+});
+
+/** Files dropped on the dropzone, as a drag from the desktop lets go of them. */
+const dropOn = async (page: Page, zone: number) => {
+  await page
+    .locator("[data-slot=file-input-dropzone]")
+    .nth(zone)
+    .evaluate((element) => {
+      const data = new DataTransfer();
+      data.items.add(
+        new File(["x"], "dropped.pdf", { type: "application/pdf" })
+      );
+      for (const name of ["dragenter", "dragover", "drop"]) {
+        element.dispatchEvent(
+          new DragEvent(name, {
+            dataTransfer: data,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+    });
+};
+
+for (const [way, at] of [
+  ["By its field", 0],
+  ["By its fieldset", 1],
+] as const) {
+  test(`out of use (${way.toLowerCase()}) the dropzone takes no drop: files over it change nothing and none is added`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "disabled-script");
+    const upload = page.locator("[data-slot=file-upload]").nth(at);
+    const zone = upload.locator("[data-slot=file-input-dropzone]");
+    await dragOver(page, "application/pdf", at);
+    await expect(zone).not.toHaveAttribute("data-dragging");
+    await dropOn(page, at);
+    await expect(upload.getByText("dropped.pdf")).toHaveCount(0);
+    await expect(zone).not.toHaveAttribute("data-dragging");
+  });
+}
+
+test("in forced colours Choose files out of use is drawn in the system's grey, its underline too", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openExample(page, "file-upload", "disabled-script");
+  const words = page
+    .locator("[data-slot=file-upload]")
+    .first()
+    .getByRole("button", { name: "Choose files" });
+  const grey = await words.evaluate((button) => {
+    const probe = document.createElement("span");
+    probe.style.color = "GrayText";
+    button.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(words).toHaveCSS("color", grey);
+  await expect(words).toHaveCSS("text-decoration-color", grey);
+});
+
+/** How tall `target` is drawn, in pixels. */
+const heightOf = async (target: Locator) =>
+  await target.evaluate((element) => element.getBoundingClientRect().height);
+
+test("made taller, the dropzone keeps its height once a file is chosen, and the file's row its own", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "tall");
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  const before = await heightOf(zone);
+  expect(before).toBeGreaterThanOrEqual(191.5);
+  await choose(page, "Choose files", [
+    file("notes.pdf", "application/pdf", 1200),
+  ]);
+  const row = page.locator("[data-slot=file-input-item]");
+  await expect(row).toHaveCount(1);
+  expect(Math.abs((await heightOf(zone)) - before)).toBeLessThanOrEqual(0.5);
+  // The row at its own height: as tall as it stands once the upload has no height set.
+  const tall = await heightOf(row);
+  await page
+    .locator("[data-slot=file-upload]")
+    .evaluate((upload: HTMLElement) => {
+      upload.style.minHeight = "0px";
+    });
+  expect(Math.abs((await heightOf(row)) - tall)).toBeLessThanOrEqual(0.5);
 });

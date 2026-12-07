@@ -176,32 +176,36 @@ const outOfUse = (
 ) => own ?? field?.disabled;
 
 /**
- * A press on the dropzone opens the picker, when it may (the upload in use, its script running):
- * not a press on something of the zone's own, one a part inside already took, or one in a disabled
- * fieldset.
+ * A press on the dropzone opens the picker, when it may (its script running, and the zone in use):
+ * not a press on something of the zone's own, or one a part inside already took. Whether it is in
+ * use is File Input's own word on the zone (`data-disabled`): its `disabled`, or a disabled fieldset
+ * round it, which File Input watches. Its drag and drop, its look and this press all read it.
  */
 const openFromZone = (
   event: MouseEvent<HTMLElement>,
-  { off, mounted }: { off: boolean | undefined; mounted: boolean },
+  mounted: boolean,
   files: { open: () => unknown }
 ) => {
   if (
-    off !== true &&
     mounted &&
+    !Object.hasOwn(event.currentTarget.dataset, "disabled") &&
     !event.defaultPrevented &&
     event.target instanceof Element &&
-    event.target.closest(OWN_PRESS) === null &&
-    event.currentTarget.closest("fieldset:disabled") === null
+    event.target.closest(OWN_PRESS) === null
   ) {
     files.open();
   }
 };
 
 const styles = stylex.create({
+  // A minHeight a page gives the upload (`style`) is its dropzone's: it is handed down to the zone
+  // (`inherit`), so the list and the refusals under it stand at their own height and the zone keeps
+  // its own as files come. No room left over is shared out among the rows.
   root: {
     [iconVars.size]: size.iconSm,
     [iconVars.stroke]: size.iconStroke,
     display: "grid",
+    alignContent: "start",
     rowGap: space[3],
     minWidth: 0,
     fontFamily: font.sans,
@@ -209,8 +213,10 @@ const styles = stylex.create({
   // UI SDK's own root holds the dropzone and the list: the same room between them.
   inner: {
     display: "grid",
+    alignContent: "start",
     rowGap: space[2],
     minWidth: 0,
+    minHeight: "inherit",
   },
   // The dropzone: a soft tint with the system's edge. Files over it deepen the tint; a file it will
   // not take turns the edge red.
@@ -218,8 +224,10 @@ const styles = stylex.create({
     position: "relative",
     display: "grid",
     justifyItems: "center",
-    // Made taller by its caller (a minHeight on the upload), it keeps its icon and line together in its middle.
+    // Made taller by its caller (a minHeight on the upload, its own), it keeps its icon and line
+    // together in its middle.
     alignContent: "center",
+    minHeight: "inherit",
     rowGap: space[2],
     boxSizing: "border-box",
     minWidth: 0,
@@ -233,32 +241,34 @@ const styles = stylex.create({
     // before, and one it will not take turns the edge red. The hover is left out while files are
     // over it, and the drag states are written under the hover's media query too, as Button's press
     // is, so a hover never outranks them. Out of use (its own `disabled`, its Field's, or a disabled
-    // fieldset round it) it answers nothing.
-    cursor: {
-      default: "pointer",
-      ":is([data-disabled], fieldset:disabled *)": "not-allowed",
-    },
+    // fieldset round it, both File Input's `data-disabled`) it answers nothing. In forced colours,
+    // where fills and shadows go, its edge is an outline: the system's text colour, and its highlight,
+    // stronger, while files are over it.
+    cursor: { default: "pointer", ":is([data-disabled])": "not-allowed" },
     backgroundColor: {
       default: colors.muted,
-      ":is([data-dragging])": {
-        default: colors.accentActive,
-        [HOVER]: colors.accentActive,
-      },
+      ":is([data-dragging])": colors.accentActive,
     },
     boxShadow: {
       default: size.borderStrong,
-      ":hover:not([data-disabled], [data-dragging], [data-drag-reject], fieldset:disabled *)":
-        {
-          default: null,
-          [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
-        },
-      ":is([data-dragging])": {
+      ":hover:not([data-disabled], [data-dragging], [data-drag-reject])": {
+        default: null,
+        [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
+      },
+      ":is([data-dragging]):not([data-drag-reject])": {
         default: `0 0 0 1px ${colors.inputBorderHover}`,
         [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
       },
       ":is([data-drag-reject])": {
         default: shadow.smDestructive,
         [HOVER]: shadow.smDestructive,
+      },
+    },
+    outline: {
+      default: "none",
+      [FORCED]: {
+        default: "1px solid CanvasText",
+        ":is([data-dragging])": "2px solid Highlight",
       },
     },
     textAlign: "center",
@@ -284,7 +294,7 @@ const styles = stylex.create({
     width: "100%",
     height: "100%",
     opacity: 0,
-    cursor: "pointer",
+    cursor: { default: "pointer", ":disabled": "not-allowed" },
   },
   zoneIcon: {
     display: "inline-flex",
@@ -306,7 +316,11 @@ const styles = stylex.create({
     margin: 0,
     borderWidth: 0,
     backgroundColor: "transparent",
-    color: "inherit",
+    // Out of use in forced colours: the system's grey, as a disabled button is drawn there.
+    color: {
+      default: "inherit",
+      ":disabled": { default: null, [FORCED]: "GrayText" },
+    },
     fontFamily: "inherit",
     fontSize: "inherit",
     fontWeight: "inherit",
@@ -323,6 +337,7 @@ const styles = stylex.create({
         [HOVER]: "currentColor",
         [FORCED]: "LinkText",
       },
+      ":disabled": { default: null, [FORCED]: "GrayText" },
       [FORCED]: "LinkText",
     },
     transitionProperty: "text-decoration-color",
@@ -896,7 +911,7 @@ export const FileUpload = ({
             // something of its own (Choose files, a link, a field) does only that, and so does one
             // a part inside already took.
             onClick={(event: MouseEvent<HTMLElement>) => {
-              openFromZone(event, { off, mounted }, files);
+              openFromZone(event, mounted, files);
             }}
           >
             {fallback}

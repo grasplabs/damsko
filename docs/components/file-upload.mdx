@@ -19,7 +19,7 @@ The dropzone is the place to act: a press anywhere on it opens the picker, and u
 
 ## A taller dropzone
 
-Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle.
+Made taller with a `minHeight` in `style`, as a page's one question, the dropzone keeps its icon and line together in its middle. The height is the dropzone's: as files come, their list stands under it at its own height, and the dropzone keeps its own.
 
 <Stage path="file-upload/tall" label="A taller dropzone" />
 
@@ -64,7 +64,7 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
       group: "Dropzone",
       key: "Fill",
       value: "Its ground; the press's fill while files are over it",
-      tokens: ["muted", "accent", "accent-active"],
+      tokens: ["muted", "accent-active"],
     },
     {
       group: "Dropzone",
@@ -118,6 +118,11 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
       key: "Said",
       value:
         "Each file sent, not sent or refused, once, in its own live region",
+    },
+    {
+      key: "Forced colours",
+      value:
+        "The dropzone's edge an outline in the system's text colour, 2px in its highlight while files are over it; Choose files in the link colour, out of use in the system's grey",
     },
     {
       key: "Without script",
