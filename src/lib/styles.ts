@@ -81,11 +81,6 @@ const ANY_KEY_IN = ":has(:focus-visible:not([data-focus-pointer]))";
 const ANY_IN = ":has(:is(input, textarea):focus-visible)";
 
 /**
- * Marks an element a pointer press focuses with data-focus-pointer, and takes it off when it loses
- * focus, so a field focused by a press keeps its soft halo and one the keyboard reached shows the
- * ring. Once per document; in the browser only.
- */
-/**
  * Whether what has focus as the script starts holds it from the keyboard: the browser's own
  * `:focus-visible`, which a selector engine without it (a test's DOM) answers false to.
  */
@@ -105,6 +100,11 @@ const keyboardFocusAtStart = (root: Document): boolean => {
   }
 };
 
+/**
+ * Marks an element a pointer press focuses with data-focus-pointer, and takes it off when it loses
+ * focus, so a field focused by a press keeps its soft halo and one the keyboard reached shows the
+ * ring. Once per document; in the browser only.
+ */
 const watchPointerFocus = (root: Document) => {
   const flag = "damskoPointerFocus";
   if (root.documentElement.dataset[flag] === "") {
