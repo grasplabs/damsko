@@ -11,6 +11,11 @@ interface Setup {
   selectable?: boolean;
   rowActions?: boolean;
   density?: "compact" | "default" | "comfortable";
+  caption?: boolean;
+  height?: boolean;
+  person?: boolean;
+  hideBelow?: boolean;
+  twoSorts?: boolean;
 }
 
 /** The heights in boxes `shape` gives. */
@@ -39,12 +44,17 @@ const set = async (page: Page, setup: Setup) => {
 
 /**
  * Where the table stands, from its own top and start (the example stands in the middle of its
- * stage, which a table that grows a bar or a row of pages moves): each head cell's box, where each
- * column's name stands, each sort's mark, and each row's and each cell's box.
+ * stage, which a table that grows a bar or a row of pages moves): the box its rows scroll in, its
+ * caption's box under it, each head cell's box, where each column's name stands, each sort's mark,
+ * and each row's and each cell's box.
  */
 const shape = async (page: Page) =>
   await page.locator("[data-site-example] table").evaluate((table) => {
     const { top, left } = table.getBoundingClientRect();
+    const scroller = table.closest("[data-slot=table-container]");
+    const caption = table
+      .closest("[data-site-example]")
+      ?.querySelector("[data-slot=table-caption]");
     const boxOf = (box: DOMRect) =>
       [box.left - left, box.top - top, box.width, box.height]
         .map((value) => value.toFixed(1))
@@ -67,6 +77,8 @@ const shape = async (page: Page) =>
       }
     }
     return {
+      scroller: scroller ? boxOf(scroller.getBoundingClientRect()) : "",
+      caption: caption ? boxOf(caption.getBoundingClientRect()) : "",
       heads: [...table.querySelectorAll("thead th")].map((cell) =>
         boxOf(cell.getBoundingClientRect())
       ),
@@ -83,12 +95,16 @@ const shape = async (page: Page) =>
     };
   });
 
-for (const [name, setup] of [
-  ["its columns alone", {}],
-  ["a checkbox's column", { selectable: true }],
-  ["row actions", { rowActions: true }],
-  ["compact rows", { density: "compact" }],
-  ["comfortable rows", { density: "comfortable" }],
+for (const [name, setup, sorts] of [
+  ["its columns alone", {}, ["ascending"]],
+  ["a checkbox's column", { selectable: true }, ["ascending"]],
+  ["row actions", { rowActions: true }, ["ascending"]],
+  ["compact rows", { density: "compact" }, ["ascending"]],
+  ["comfortable rows", { density: "comfortable" }, ["ascending"]],
+  ["a caption", { caption: true }, ["ascending"]],
+  ["a height its rows scroll in", { height: true }, ["ascending"]],
+  ["a person's column", { person: true }, ["ascending"]],
+  ["two columns' order", { twoSorts: true }, ["ascending", "descending"]],
 ] as const) {
   test(`given ${name}, the table loading in the skeleton's place stands exactly where it stood, its sort shown alike`, async ({
     page,
@@ -98,9 +114,7 @@ for (const [name, setup] of [
     const table = page.locator("[data-site-example] table");
     await expect(table.locator("tbody tr")).toHaveCount(5);
     const waiting = await shape(page);
-    expect(waiting.sorts.filter((sort) => sort !== "")).toStrictEqual([
-      "ascending",
-    ]);
+    expect(waiting.sorts.filter((sort) => sort !== "")).toStrictEqual(sorts);
     expect(waiting.names.map((each) => each.split(" ")[0])).toStrictEqual([
       "Report",
       "Owner",
@@ -114,6 +128,27 @@ for (const [name, setup] of [
     expect(await shape(page)).toStrictEqual(waiting);
   });
 }
+
+test("given a column that goes when narrow, on a narrow screen the table loading in the skeleton's place stands exactly where it stood", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 600, height: 800 });
+  await openExample(page, "data-table-skeleton", "script");
+  await set(page, { hideBelow: true });
+  const table = page.locator("[data-site-example] table");
+  await expect(table.locator("tbody tr")).toHaveCount(5);
+  // The table is narrower than `md`: Last edited is gone, its head and its cells.
+  await expect(
+    table.locator("thead th", { hasText: "Last edited" })
+  ).toBeHidden();
+  const waiting = await shape(page);
+  await show(page, "loading");
+  await expect(table.getByRole("button", { name: /^Report/u })).toBeVisible();
+  await expect(
+    table.locator("thead th", { hasText: "Last edited" })
+  ).toBeHidden();
+  expect(await shape(page)).toStrictEqual(waiting);
+});
 
 test("when the rows come, the head and each row keep their height", async ({
   page,
@@ -129,22 +164,47 @@ test("when the rows come, the head and each row keep their height", async ({
   expect(heights(loaded.heads)).toStrictEqual(heights(waiting.heads));
 });
 
-test("the skeleton is a region named as the table, its status said, and nothing in it is reached", async ({
+test("a screen reader meets the skeleton's region and its status alone, in the browser's accessibility tree", async ({
   page,
 }) => {
   await openExample(page, "data-table-skeleton", "basic");
-  const region = page.getByRole("region", { name: "Reports" });
-  await expect(region).toBeVisible();
-  const status = region.getByRole("status");
-  await expect(status).toHaveText("Loading reports");
-  // The table waits under it, out of reach until it is there.
-  expect(
-    await region
-      .locator("table")
-      .evaluate((table) => table.closest("[inert]") !== null)
-  ).toBe(true);
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+
+  const byId = new Map(nodes.map((node) => [node.nodeId, node]));
+  // What a screen reader meets from the region down: each role with its name, and the words.
+  const met: string[] = [];
+  const meet = (id: string) => {
+    const node = byId.get(id);
+    if (node === undefined) {
+      return;
+    }
+    const role = String(node.role?.value ?? "");
+    if (!node.ignored && role !== "InlineTextBox") {
+      met.push(`${role} ${String(node.name?.value ?? "")}`.trim());
+    }
+    for (const child of node.childIds ?? []) {
+      meet(child);
+    }
+  };
+  const region = nodes.find(
+    (node) => node.role?.value === "region" && node.name?.value === "Reports"
+  );
+  meet(region?.nodeId ?? "");
+  // No table, head or cell under it: the table waits there, out of reach.
+  expect(met).toStrictEqual([
+    "region Reports",
+    "status",
+    "StaticText Loading reports",
+  ]);
+});
+
+test("nothing in the skeleton is reached by the keyboard", async ({ page }) => {
+  await openExample(page, "data-table-skeleton", "basic");
   await page.keyboard.press("Tab");
   expect(
-    await region.evaluate((element) => element.contains(document.activeElement))
+    await page
+      .getByRole("region", { name: "Reports" })
+      .evaluate((element) => element.contains(document.activeElement))
   ).toBe(false);
 });

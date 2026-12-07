@@ -98,7 +98,7 @@ import type { CheckedState } from "../checkbox";
 import { DataTableSkeletonRows } from "../data-table-skeleton";
 import type {
   DataTableSkeletonColumn,
-  DataTableSkeletonRowActions,
+  DataTableSkeletonProps,
   DataTableSkeletonSort,
   DataTableSkeletonUnit,
 } from "../data-table-skeleton";
@@ -277,29 +277,27 @@ export interface DataTableUnit {
 }
 
 // DataTableSkeleton declares its own types, so installing it brings none of the table. These hold
-// them to the table's, field for field: a change to either that the other does not share does not
-// compile. `Same` is true only when each is assignable to the other and they have the same fields.
-type Both<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Same<A, B> = Both<A, B> extends true ? Both<keyof A, keyof B> : false;
+// them to the table's: the column's fields the skeleton reads, the sort and the unit are the same
+// types (readonly and all), and every prop the two share, `rowActions` too, takes what the table's
+// takes, whatever its rows. A change to either that the other does not share does not compile.
+type Equal<A, B> =
+  (<T>(value: T) => T extends A ? 1 : 2) extends <T>(
+    value: T
+  ) => T extends B ? 1 : 2
+    ? true
+    : false;
 type Holds<Check extends true> = Check;
 // oxlint-disable-next-line no-unused-vars -- a check the compiler runs; nothing reads it
 type SkeletonAgrees = [
   Holds<
-    Same<
+    Equal<
       Pick<DataTableColumn<unknown>, keyof DataTableSkeletonColumn>,
       DataTableSkeletonColumn
     >
   >,
-  Holds<Same<DataTableSort, DataTableSkeletonSort>>,
-  Holds<Same<DataTableUnit, DataTableSkeletonUnit>>,
-  // Any table's row actions, whatever its rows, are what the skeleton takes.
-  Holds<
-    NonNullable<
-      DataTableProps<unknown>["rowActions"]
-    > extends DataTableSkeletonRowActions
-      ? true
-      : false
-  >,
+  Holds<Equal<DataTableSort, DataTableSkeletonSort>>,
+  Holds<Equal<DataTableUnit, DataTableSkeletonUnit>>,
+  Holds<DataTableProps<never> extends DataTableSkeletonProps ? true : false>,
 ];
 
 /** What the table says in its rows' place: an Empty's own words, picture and way on. */

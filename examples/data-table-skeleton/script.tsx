@@ -1,7 +1,8 @@
 // A skeleton a spec drives (tests/data-table-skeleton.spec.ts): reports waiting as a page's pending
 // state draws them, and `window.dataTableSkeletonScript` to put the table in its place, first
 // loading and then with its rows, and to set what both are given (a checkbox's column, row
-// actions, a density), so a spec can see what stays where it stood.
+// actions, a density, a caption, a height, a person's column, a column that goes when narrow, two
+// columns' order), so a spec can see what stays where it stood.
 "use client";
 
 import { DataTable } from "@grasp-os/ui/components/data-table";
@@ -24,6 +25,14 @@ interface Setup {
   selectable?: boolean;
   rowActions?: boolean;
   density?: TableDensity;
+  caption?: boolean;
+  height?: boolean;
+  /** The owner's column waits as a person's cell. */
+  person?: boolean;
+  /** Last edited goes when the table is narrower than `md`. */
+  hideBelow?: boolean;
+  /** In order by owner, then by name. */
+  twoSorts?: boolean;
 }
 
 declare global {
@@ -35,7 +44,7 @@ declare global {
   }
 }
 
-const columns: DataTableColumn<Report>[] = [
+const columnsOf = (setup: Setup): DataTableColumn<Report>[] => [
   {
     id: "name",
     header: "Report",
@@ -47,11 +56,13 @@ const columns: DataTableColumn<Report>[] = [
     header: "Owner",
     value: (report) => report.owner,
     sortable: true,
+    ...(setup.person === true && { skeleton: "person" as const }),
   },
   {
     id: "edited",
     header: "Last edited",
     value: (report) => report.edited,
+    ...(setup.hideBelow === true && { hideBelow: "md" as const }),
   },
   {
     id: "pages",
@@ -63,13 +74,20 @@ const columns: DataTableColumn<Report>[] = [
 
 const shared = {
   "aria-label": "Reports",
-  defaultSort: { key: "name", order: "ascending" },
   pageSize: 5,
   unit: { one: "report", other: "reports" },
 } as const;
 
-const open = (): DataTableRowAction[] => [
-  { label: "Open", onSelect: () => undefined },
+const sortOf = (setup: Setup) =>
+  setup.twoSorts === true
+    ? ([
+        { key: "owner", order: "descending" },
+        { key: "name", order: "ascending" },
+      ] as const)
+    : ({ key: "name", order: "ascending" } as const);
+
+const open = (report: Report): DataTableRowAction[] => [
+  { label: `Open ${report.name}`, onSelect: () => undefined },
 ];
 
 export default function DataTableSkeletonScript() {
@@ -81,22 +99,21 @@ export default function DataTableSkeletonScript() {
       delete window.dataTableSkeletonScript;
     };
   }, []);
-  const rowActions = setup.rowActions === true ? open : undefined;
+  const both = {
+    ...shared,
+    columns: columnsOf(setup),
+    defaultSort: sortOf(setup),
+    density: setup.density,
+    selectable: setup.selectable,
+    rowActions: setup.rowActions === true ? open : undefined,
+    caption: setup.caption === true ? "Reports edited this month." : undefined,
+    height: setup.height === true ? "12rem" : undefined,
+  };
   return stage === "skeleton" ? (
-    <DataTableSkeleton
-      {...shared}
-      columns={columns}
-      density={setup.density}
-      selectable={setup.selectable}
-      rowActions={rowActions}
-    />
+    <DataTableSkeleton {...both} />
   ) : (
     <DataTable
-      {...shared}
-      columns={columns}
-      density={setup.density}
-      selectable={setup.selectable}
-      rowActions={rowActions}
+      {...both}
       rows={stage === "rows" ? reports : []}
       getRowId={(report) => report.id}
       loading={stage === "loading"}

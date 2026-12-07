@@ -1,9 +1,9 @@
 // DataTableSkeleton: a data table while its rows load, in StyleX, with no table library under it.
 // A page that waits for the table's own code (a route's pending state) draws the whole of it here:
 // its head's names over a page of placeholder rows, as the table will stand while it loads. Its
-// columns are the table's own (the fields of DataTableColumn it reads), and so are its
-// `defaultSort`, `density`, `pageSize`, `unit`, `selectable` and `rowActions`: a page hands both the
-// same, and the columns it shows at first. The table's bar (search, filters, View, export) is the
+// columns are the table's own (the fields of DataTableColumn it reads), and so are its `caption`,
+// `defaultSort`, `density`, `height`, `pageSize`, `unit`, `selectable` and `rowActions`: a page
+// hands both the same, and the columns it shows at first. The table's bar (search, filters, View, export) is the
 // page's to place. Nothing in it can be pressed or reached until the table is there (`inert`).
 // DataTableSkeletonRows is its rows alone, which DataTable draws while it is `loading`. Its types
 // are its own, so installing it brings none of the table: DataTable holds its own types to them
@@ -22,7 +22,7 @@
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 
 import { useI18n } from "../lib/i18n";
 import { visuallyHidden } from "../lib/styles";
@@ -219,12 +219,16 @@ const sortsNothing = (event: MouseEvent<HTMLButtonElement>) => {
 export interface DataTableSkeletonProps {
   /** The table's name, as the table's own. */
   "aria-label": string;
+  /** The table's caption, as the table's own: it stands under the table, as it will. */
+  caption?: ReactNode;
   /** The columns the table shows at first, in order: their names, sides and shapes while waiting. */
   columns: readonly DataTableSkeletonColumn[];
   /** The order the table starts in, as the table's own: its columns' heads show it. */
   defaultSort?: DataTableSkeletonSort | readonly DataTableSkeletonSort[];
   /** How much room a row has, as the table's own. @default "default" */
   density?: TableDensity;
+  /** The tallest the table grows, as the table's own; its rows then scroll under its head. */
+  height?: string;
   /** How many rows a page of the table holds: as many placeholders stand. @default 5 */
   pageSize?: number;
   /** What a row is called, as the table's own. */
@@ -240,9 +244,11 @@ export interface DataTableSkeletonProps {
 /** A data table while its rows, or its own code, are on their way: its head over a page of placeholders. */
 export const DataTableSkeleton = ({
   "aria-label": label,
+  caption,
   columns,
   defaultSort,
   density,
+  height,
   pageSize,
   unit,
   selectable = false,
@@ -266,7 +272,12 @@ export const DataTableSkeleton = ({
         {words.loading((unit ?? words.unit).other)}
       </output>
       <div inert {...stylex.props(styles.hold)}>
-        <Table aria-label={label} density={density}>
+        <Table
+          caption={caption}
+          aria-label={caption === undefined ? label : undefined}
+          density={density}
+          height={height}
+        >
           <TableHeader>
             <TableRow>
               {selectable && (

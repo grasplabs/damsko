@@ -13,7 +13,7 @@ description: A data table while its own code and rows are on their way, standing
 
 ## Basic usage
 
-For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the columns the table shows at first (the table's own, of which it reads `id`, `header`, `align`, `sortable`, `skeleton` and `hideBelow`), the table's `defaultSort`, `density`, `pageSize` and `unit`, and what changes its layout: `selectable` for a checkbox's column, and the table's own `rowActions` for an actions column. Its head, its sort's marks and its rows then stand as the table's while `loading`. Nothing in it can be pressed or reached until the table is there. With column features on (View, ordering, pinning), each of the table's heads also carries a menu the skeleton does not draw.
+For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the columns the table shows at first (the table's own, of which it reads `id`, `header`, `align`, `sortable`, `skeleton` and `hideBelow`), the table's `caption`, `defaultSort`, `density`, `height`, `pageSize` and `unit`, and what changes its layout: `selectable` for a checkbox's column, and the table's own `rowActions` for an actions column. Its head, its sort's marks and its rows then stand as the table's while `loading`. Nothing in it can be pressed or reached until the table is there. With column features on (View, ordering, pinning), each of the table's heads also carries a menu the skeleton does not draw.
 
 The table's bar (search, filters, View, export, the selection's actions) is not drawn: it is the page's to place above the skeleton, or the rows move down by its height when the table comes. A column's info mark is not drawn either.
 
@@ -52,7 +52,7 @@ The table's bar (search, filters, View, export, the selection's actions) is not 
     {
       key: "A sortable column's name",
       value: "Its sort's mark, as the table draws it",
-      note: "the column in `defaultSort` shows its order",
+      note: "each column in `defaultSort` shows its order, and its place among them when there are more",
     },
   ]}
 />
