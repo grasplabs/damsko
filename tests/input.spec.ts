@@ -261,6 +261,26 @@ test("a secret whose action is left out by a condition is the plain field, found
   ).toHaveCount(1);
 });
 
+test("a secret's three forms fill their row alike, in a flex row and in a grid set at the start", async ({
+  page,
+}) => {
+  await openExample(page, "input", "secret-script");
+  const widths = await page.evaluate(() =>
+    ["flexRow", "startGrid"].map((box) =>
+      [...document.querySelectorAll(`[data-box=${box}]`)].map((row) =>
+        Math.round(
+          row.querySelector("[data-slot=secret-input]")?.getBoundingClientRect()
+            .width ?? 0
+        )
+      )
+    )
+  );
+  expect(widths).toStrictEqual([
+    [500, 500, 500],
+    [500, 500, 500],
+  ]);
+});
+
 test("a paste leaves a read-only secret as it is", async ({ page }) => {
   await openExample(page, "input", "secret-script");
   const key = page.getByLabel("Key, read only", { exact: true });

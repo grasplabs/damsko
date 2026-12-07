@@ -264,6 +264,8 @@ test("on a setup's page a refused key's reason goes where the page says its erro
       .getByText("it is too short")
   ).toHaveCount(0);
   await expect(key).toHaveValue("");
+  // The field is still marked wrong, though its words stand at the page's top.
+  await expect(key).toHaveAttribute("aria-invalid", "true");
   await key.fill("sk-ant-api03-abcdefghijk9c1e");
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Key …9c1e")).toBeVisible();

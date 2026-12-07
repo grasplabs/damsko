@@ -190,8 +190,8 @@ export interface ConnectApiKeyProps {
    * Where a refused key's reason goes, for a page that says every error in one place of its own (a
    * bar at its top): given, the reason goes here and nothing stands under the key, which is still
    * cleared. The block then says only Not connected itself: the page's place for errors says the
-   * reason, so make it a live region (an Alert), and clear it yourself on the next attempt or when
-   * another provider is chosen. Left out, the reason stands under the key.
+   * reason, so make it a live region (an Alert), and clear it yourself on the next attempt. Left
+   * out, the reason stands under the key.
    */
   onRefused?: (reason: string) => void;
   /** Disconnects the connected provider, once asked and answered. Return a Promise to wait on it. */
@@ -301,11 +301,10 @@ const ConnectForm = ({
         result.error instanceof Error && result.error.message !== ""
           ? result.error.message
           : words.notConnected;
-      if (onRefused === undefined) {
-        setRefused(reason);
-      } else {
-        onRefused(reason);
-      }
+      // The field is marked wrong either way; its words stand under it only when the page has
+      // no place of its own for errors.
+      setRefused(reason);
+      onRefused?.(reason);
       const field =
         form.current?.querySelector<HTMLInputElement>("[type=password]");
       if (field) {
@@ -389,7 +388,9 @@ const ConnectForm = ({
           </SecretInput>
           <FieldDescription>{words.keyNote}</FieldDescription>
           <FieldError match="valueMissing">{words.keyMissing}</FieldError>
-          {refused !== null && <FieldError match>{refused}</FieldError>}
+          {refused !== null && onRefused === undefined && (
+            <FieldError match>{refused}</FieldError>
+          )}
         </Field>
       </div>
     </Form>

@@ -152,8 +152,6 @@ const TYPING = media.maxSmOrCoarse;
 const KEYBOARD = ":focus-visible:not([data-focus-pointer])";
 
 const styles = stylex.create({
-  // A saved secret's or one with an action: the box round its group, where its layout goes.
-  secretBox: { display: "grid", minWidth: 0 },
   // An icon at the start: it stands over the input, in muted, and lets presses through to it.
   icon: {
     [iconVars.size]: sizes.iconSm,
@@ -551,7 +549,7 @@ export const SecretInput = ({
     return (
       <div
         data-slot="secret-input"
-        {...stylex.props(styles.secretBox, rest.style)}
+        {...stylex.props(inputStyles.box, rest.style)}
       >
         <InputGroup size={rest.size}>
           <InputGroupInput
@@ -577,7 +575,7 @@ export const SecretInput = ({
     return (
       <div
         data-slot="secret-input"
-        {...stylex.props(styles.secretBox, rest.style)}
+        {...stylex.props(inputStyles.box, rest.style)}
       >
         <InputGroup size={size}>
           <InputGroupInput
