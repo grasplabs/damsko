@@ -1,0 +1,46 @@
+// ImageUploads a spec sends (tests/file-upload.spec.ts): in a form that posts its files, one whose
+// picture goes with the form, one that saves its own (`onUpload`) under a name of its own, and one
+// in a Field out of use, so a spec can see what the form sends and how the well looks, before the
+// script runs and after.
+"use client";
+
+import { Button } from "@grasp-os/ui/components/button";
+import { Field, FieldLabel } from "@grasp-os/ui/components/field";
+import { ImageUpload } from "@grasp-os/ui/components/image-upload";
+import { space } from "@grasp-os/ui/lib/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+
+// A stand-in for the real save: each picture is kept at once.
+const save = async () => {
+  await Promise.resolve();
+  return undefined;
+};
+
+const layout = stylex.create({
+  form: { display: "grid", gap: space[6], width: "100%", maxWidth: 440 },
+});
+
+export default function ImageUploadFormScript() {
+  return (
+    <form
+      action="/examples/image-upload/sent"
+      method="post"
+      encType="multipart/form-data"
+      {...stylex.props(layout.form)}
+    >
+      <Field name="picture">
+        <FieldLabel>Your picture</FieldLabel>
+        <ImageUpload fallback="LV" />
+      </Field>
+      <Field name="logo">
+        <FieldLabel>Logo</FieldLabel>
+        <ImageUpload fallback="NF" name="logo-file" onUpload={save} />
+      </Field>
+      <Field name="badge" disabled>
+        <FieldLabel>Badge</FieldLabel>
+        <ImageUpload fallback="B" />
+      </Field>
+      <Button type="submit">Send</Button>
+    </form>
+  );
+}
