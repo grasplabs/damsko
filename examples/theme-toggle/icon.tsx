@@ -8,7 +8,8 @@ import { useState } from "react";
 import "../../src/styles/themes.css";
 import { layout } from "./layout";
 
-// Where there is no room: one button that cycles Light, Dark, System, at its two sizes.
+// Where there is no room: one button that cycles Light, Dark, System, at Button's sizes and
+// heights, so it stands as tall as a Button or a Select of the same size beside it.
 export default function ThemeToggleIcon() {
   const [mode, setMode] = useState<ThemeMode>("dark");
   return (
@@ -21,13 +22,15 @@ export default function ThemeToggleIcon() {
         <div {...stylex.props(layout.row)}>
           <h3 {...stylex.props(layout.title)}>Inbox</h3>
           <div {...stylex.props(layout.pair)}>
-            <ThemeToggle variant="icon" mode={mode} onModeChange={setMode} />
-            <ThemeToggle
-              variant="icon"
-              size="sm"
-              mode={mode}
-              onModeChange={setMode}
-            />
+            {(["xs", "sm", "default", "lg"] as const).map((size) => (
+              <ThemeToggle
+                key={size}
+                variant="icon"
+                size={size}
+                mode={mode}
+                onModeChange={setMode}
+              />
+            ))}
           </div>
         </div>
       </div>

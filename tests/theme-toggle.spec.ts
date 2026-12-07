@@ -257,3 +257,20 @@ test("the keyboard's ring is drawn inside the chosen segment, clear of its neigh
   await expect(segment).toHaveCSS("outline-width", "2px");
   await expect(segment).toHaveCSS("outline-offset", "-2px");
 });
+
+test("the icon button stands at Button's heights for each size, and says its name in a tooltip", async ({
+  page,
+}) => {
+  await open(page, "icon");
+  const buttons = page.getByRole("button", { name: /^Theme, /u });
+  const heights = await buttons.evaluateAll((nodes) =>
+    nodes.map((node) => Math.round(node.getBoundingClientRect().height))
+  );
+  await buttons.last().hover();
+  await expect(
+    page.getByRole("tooltip", { name: "Theme, Dark. Switch to System" })
+  ).toBeVisible();
+
+  // xs, sm, default and lg, as Button's.
+  expect(heights).toStrictEqual([28, 32, 36, 44]);
+});

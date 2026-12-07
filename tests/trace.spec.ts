@@ -415,3 +415,33 @@ for (const [component, example] of [
     expect(shown).toBe(1);
   });
 }
+
+test("a small trace stands in the small text, and its row's chevron points to the words' end while closed and down once open", async ({
+  page,
+}) => {
+  await openExample(page, "trace", "small");
+  const row = page.getByRole("button", { name: /Looked at 2 sources/u });
+  const turn = async () =>
+    await row.evaluate((node) => {
+      const chevron = node.lastElementChild?.firstElementChild;
+      return chevron === null || chevron === undefined
+        ? ""
+        : getComputedStyle(chevron).transform;
+    });
+  const textSize = await row.evaluate(
+    (node) => getComputedStyle(node).fontSize
+  );
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  const closed = await turn();
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByText("Searched the web")).toBeVisible();
+  const open = await turn();
+
+  expect({ textSize, closed, open }).toStrictEqual({
+    textSize: "13px",
+    // A quarter turn back: to the words' end, left to right.
+    closed: "matrix(0, -1, 1, 0, 0, 0)",
+    open: "none",
+  });
+});

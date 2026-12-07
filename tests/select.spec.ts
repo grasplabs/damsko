@@ -236,3 +236,22 @@ test.describe("with JavaScript off", () => {
     ).toBeVisible();
   });
 });
+
+test("a select among a bar's tools says what it chooses in a tooltip, under a pointer and on keyboard focus", async ({
+  page,
+}) => {
+  await openExample(page, "select", "tooltip");
+  const zoom = page.getByRole("combobox", { name: "Zoom" });
+  const tip = page.getByRole("tooltip", { name: "Zoom" });
+  await zoom.hover();
+  await expect(tip).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  await page.getByRole("button", { name: "Zoom out" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(zoom).toBeFocused();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press("Enter");
+  await page.getByRole("option", { name: "150%" }).click();
+  await expect(zoom).toHaveText(/150%/u);
+});

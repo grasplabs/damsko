@@ -1584,7 +1584,8 @@
       "TraceDescriptionProps",
       "TraceCollapsibleProps",
       "TraceCollapsibleTriggerProps",
-      "TraceCollapsibleContentProps"
+      "TraceCollapsibleContentProps",
+      "TraceSize"
     ]
   },
   "app-shell-01": {
