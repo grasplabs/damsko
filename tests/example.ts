@@ -214,6 +214,19 @@ export const listenToLiveRegions = async (
 };
 
 /**
+ * A control's `type` ("file", "button"), read from the element the locator found. Not
+ * `toHaveJSProperty`: that finds the element again in the page's own world, where a role locator
+ * reads `ariaLabelledByElements` a second time, and Playwright's Firefox (159, build 1572) crashes
+ * when an element's `ariaLabelledByElements` is read in its isolated world and in the page's.
+ */
+export const typeOf = async (element: Locator): Promise<string> =>
+  await element.evaluate((node) =>
+    node instanceof HTMLInputElement || node instanceof HTMLButtonElement
+      ? node.type
+      : ""
+  );
+
+/**
  * Whether the element draws the focus ring: an outline or a shadow that
  * only shows while it matches :focus-visible.
  */

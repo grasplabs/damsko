@@ -6,6 +6,7 @@ import {
   openExample,
   openExampleAsleep,
   pickerFrom,
+  typeOf,
 } from "./example.ts";
 
 const file = (name: string, mimeType: string, size: number) => ({
@@ -53,10 +54,10 @@ for (const [component, name] of [
     await expect(control).toBeAttached();
     await page.keyboard.press("Tab");
     await expect(control).toBeFocused();
-    await expect(control).toHaveJSProperty("type", "file");
+    expect(await typeOf(control)).toBe("file");
     await wake();
     // The live button took its place, and the focus with it.
-    await expect(control).toHaveJSProperty("type", "button");
+    await expect.poll(async () => await typeOf(control)).toBe("button");
     await expect(control).toBeFocused();
     expect(await hasFocusRing(control)).toBe(true);
   });

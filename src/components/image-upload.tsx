@@ -613,10 +613,7 @@ const Well = ({ mounted, native, look, tip, control, onOpen }: WellProps) => {
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          id={control.wiring.id}
-          // Named by its own words alone once live, as before: named by its label too, the page
-          // crashes in Firefox under test as the focus is handed over, as FileUpload's does.
-          aria-describedby={control.wiring["aria-describedby"]}
+          {...control.wiring}
           type="button"
           disabled={control.disabled}
           aria-label={control.label}

@@ -11,6 +11,7 @@ import {
   hasFocusRing,
   openExample,
   openExampleAsleep,
+  typeOf,
   tab,
 } from "./example.ts";
 
@@ -144,7 +145,7 @@ test("focus the keyboard gave before the page woke stays the keyboard's when it 
   await expect(control).toBeFocused();
   await wake();
   // The live button took its place, and the focus with it, moved by code: still the keyboard's.
-  await expect(control).toHaveJSProperty("type", "button");
+  await expect.poll(async () => await typeOf(control)).toBe("button");
   await expect(control).toBeFocused();
   await expect(control).not.toHaveAttribute("data-focus-pointer");
   await expect(control).not.toHaveCSS("outline-style", "none");
@@ -165,7 +166,7 @@ test("focus the page gave itself as it loaded (autofocus) is no keyboard's: move
   });
   await expect(control).toBeFocused();
   await wake();
-  await expect(control).toHaveJSProperty("type", "button");
+  await expect.poll(async () => await typeOf(control)).toBe("button");
   await expect(control).toBeFocused();
   await expect(control).toHaveAttribute("data-focus-pointer");
   await expect(control).toHaveCSS("outline-style", "none");
