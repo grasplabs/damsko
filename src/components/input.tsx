@@ -31,7 +31,7 @@ import {
 } from "@ui-sdk/react/password-input";
 import type { PasswordInputState } from "@ui-sdk/react/password-input";
 import { useEffect, useRef } from "react";
-import type { ClipboardEvent, ComponentProps, Ref } from "react";
+import type { ClipboardEvent, ComponentProps, ReactNode, Ref } from "react";
 
 import { useRunsLong } from "../hooks/use-runs-long";
 import { useI18n } from "../lib/i18n";
@@ -475,6 +475,11 @@ export type SecretInputProps = Omit<
   maskedValue?: string;
   /** Runs when Replace is pressed: the host clears `maskedValue`, and the field is empty and focused. */
   onReplace?: () => void;
+  /**
+   * An action at the field's end, inside its edge: an InputGroupButton (a form's Connect, `type="submit"`),
+   * so the form keeps no row of buttons under it. Left out, the field alone.
+   */
+  children?: ReactNode;
 };
 
 // Each password manager's own mark for a field it must leave alone: 1Password, LastPass,
@@ -510,6 +515,7 @@ const pasteTrimmed = (event: ClipboardEvent<HTMLInputElement>) => {
 export const SecretInput = ({
   maskedValue,
   onReplace,
+  children,
   ref,
   ...rest
 }: SecretInputProps) => {
@@ -540,6 +546,26 @@ export const SecretInput = ({
         >
           {words.replace}
         </InputGroupButton>
+      </InputGroup>
+    );
+  }
+  // With an action at its end: the same field, inside a group whose edge holds the action.
+  if (children !== undefined && children !== null) {
+    const { style: _style, size: _size, ...field } = rest;
+    return (
+      <InputGroup style={rest.style}>
+        <InputGroupInput
+          {...field}
+          {...unmanaged}
+          ref={attach}
+          dir="ltr"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          data-agent-secret=""
+          onPaste={pasteTrimmed}
+        />
+        {children}
       </InputGroup>
     );
   }

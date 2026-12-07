@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { openExample } from "./example.ts";
 
@@ -17,26 +18,81 @@ test("the providers are tiles, each one button named by its name", async ({
   );
 });
 
-test("in a settings column the four providers stand in one row, and an endpoint of your own is a line under them", async ({
+/** How many tiles stand in each row of the list, read from where each tile's top is. */
+const tilesPerRow = async (page: Page) =>
+  await page
+    .getByRole("list", { name: "AI provider" })
+    .getByRole("listitem")
+    .evaluateAll((items) => {
+      const rows = new Map<number, number>();
+      for (const item of items) {
+        const top = Math.round(item.getBoundingClientRect().top);
+        rows.set(top, (rows.get(top) ?? 0) + 1);
+      }
+      return [...rows.values()];
+    });
+
+test("with columns 2 the four providers stand two and two, an endpoint of your own a line under them, and one a row on a phone", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openExample(page, "connect-api-key-01", "basic");
-  const tiles = page
+  expect(await tilesPerRow(page)).toStrictEqual([2, 2]);
+  const last = await page
     .getByRole("list", { name: "AI provider" })
-    .getByRole("listitem");
-  await expect(tiles).toHaveCount(4);
-  const boxes = await tiles.evaluateAll((items) =>
-    items.map((item) => {
-      const box = item.getBoundingClientRect();
-      return { top: box.top, bottom: box.bottom };
-    })
-  );
-  expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+    .getByRole("listitem")
+    .last()
+    .boundingBox();
   const own = await page
     .getByRole("button", { name: "Use an endpoint of your own" })
     .boundingBox();
-  expect(own?.y ?? 0).toBeGreaterThan(boxes[0]?.bottom ?? 0);
+  expect(own?.y ?? 0).toBeGreaterThan((last?.y ?? 0) + (last?.height ?? 0));
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await tilesPerRow(page)).toStrictEqual([1, 1, 1, 1]);
+});
+
+test("it draws no card of its own: the page's card holds its title", async ({
+  page,
+}) => {
+  await openExample(page, "connect-api-key-01", "basic");
+  const block = page.locator("[data-slot=connect-api-key]");
+  await expect(
+    block.locator("xpath=ancestor::*[@data-slot='card'][1]")
+  ).toHaveCount(1);
+  await expect(block.locator("[data-slot=card]")).toHaveCount(0);
+  await openExample(page, "connect-api-key-01", "setup");
+  await expect(
+    page
+      .locator("[data-slot=connect-api-key]")
+      .locator("xpath=ancestor::*[@data-slot='card']")
+  ).toHaveCount(0);
+});
+
+test("Connect stands inside the key's field, at its end, and sends the form", async ({
+  page,
+}) => {
+  await openExample(page, "connect-api-key-01", "basic");
+  await page.getByRole("button", { name: "Anthropic", exact: true }).click();
+  const key = page.getByLabel("Key", { exact: true });
+  const connect = page.getByRole("button", { name: "Connect", exact: true });
+  const group = key.locator("xpath=ancestor::*[@data-slot='input-group'][1]");
+  await expect(
+    group.getByRole("button", { name: "Connect", exact: true })
+  ).toHaveCount(1);
+  const [field, button] = await Promise.all([
+    group.boundingBox(),
+    connect.boundingBox(),
+  ]);
+  // Inside the field's edge, at its end.
+  expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(
+    (field?.x ?? 0) + (field?.width ?? 0)
+  );
+  expect(button?.x ?? 0).toBeGreaterThan(
+    (field?.x ?? 0) + (field?.width ?? 0) / 2
+  );
+  await key.fill("sk-ant-api03-abcdefghijk9c1e");
+  await key.press("Enter");
+  await expect(page.getByText("Key …9c1e · United States")).toBeVisible();
 });
 
 test("choosing a provider gives its key field the focus, a secret kept from password managers", async ({
@@ -149,7 +205,7 @@ test("Disconnect stands in the row's menu and asks first: Keep it keeps it, Disc
   await expect(page.getByText("Key …9c1e")).toBeHidden();
 });
 
-test("Replace key opens the form with the key focused; Change goes back to Replace key", async ({
+test("Replace key opens the form with the key focused; Change goes back to every provider, so another can be chosen", async ({
   page,
 }) => {
   await openExample(page, "connect-api-key-01", "basic");
@@ -161,5 +217,37 @@ test("Replace key opens the form with the key focused; Change goes back to Repla
   await page.getByRole("button", { name: "Replace key" }).click();
   await expect(page.getByLabel("Key", { exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Change" }).click();
-  await expect(page.getByRole("button", { name: "Replace key" })).toBeFocused();
+  // Every provider, the focus on the one it came from.
+  await expect(page.getByRole("list", { name: "AI provider" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Anthropic", exact: true })
+  ).toBeFocused();
+  await page.getByRole("button", { name: "OpenAI", exact: true }).click();
+  await expect(
+    page.getByRole("form", { name: "Connect OpenAI" })
+  ).toBeVisible();
+});
+
+test("on a setup's page a refused key's reason goes where the page says its errors, none under the key, and the page's own Continue sends the key", async ({
+  page,
+}) => {
+  await openExample(page, "connect-api-key-01", "setup");
+  await page.getByRole("button", { name: "Anthropic", exact: true }).click();
+  const key = page.getByLabel("Key", { exact: true });
+  await key.fill("sk-ant-short");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(
+    page
+      .getByRole("alert")
+      .getByText("The provider refused this key: it is too short.")
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("form", { name: "Connect Anthropic" })
+      .getByText("it is too short")
+  ).toHaveCount(0);
+  await expect(key).toHaveValue("");
+  await key.fill("sk-ant-api03-abcdefghijk9c1e");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Key …9c1e")).toBeVisible();
 });

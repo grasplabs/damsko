@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { drawsWordsOnce, hasFocusRing, openExample } from "./example.ts";
 
@@ -13,6 +13,23 @@ const valuesOf = async (page: Page) =>
         .map((entry): [string, unknown] => [entry.label ?? "", entry.value])
     )
   );
+
+/**
+ * Pastes `text` into the field as the browser does, a paste event with its clipboard data: set on
+ * the event itself, as Firefox leaves out the clipboard data a page's own ClipboardEvent is given.
+ */
+const pasteInto = async (field: Locator, text: string) => {
+  await field.evaluate((input, words) => {
+    const data = new DataTransfer();
+    data.setData("text", words);
+    const event = new ClipboardEvent("paste", {
+      bubbles: true,
+      cancelable: true,
+    });
+    Object.defineProperty(event, "clipboardData", { value: data });
+    input.dispatchEvent(event);
+  }, text);
+};
 
 test("an agent reads and fills fields by their names, and never reads a secret back", async ({
   page,
@@ -185,18 +202,29 @@ test("a secret is masked, offered to no password manager, and pasted whole", asy
     "Only its last four characters are shown again."
   );
   await key.focus();
-  await key.evaluate((input) => {
-    const data = new DataTransfer();
-    data.setData("text", "  sk-ant-123\n");
-    input.dispatchEvent(
-      new ClipboardEvent("paste", {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      })
-    );
-  });
+  await pasteInto(key, "  sk-ant-123\n");
   await expect(key).toHaveValue("sk-ant-123");
+});
+
+test("a secret with an action at its end is the same secret: masked, unmanaged, pasted whole, its action inside its edge sending its form", async ({
+  page,
+}) => {
+  await openExample(page, "input", "secret");
+  const key = page.getByLabel("Key to connect", { exact: true });
+  await expect(key).toHaveAttribute("type", "password");
+  await expect(key).toHaveAttribute("autocomplete", "off");
+  await expect(key).toHaveAttribute("dir", "ltr");
+  await expect(key).toHaveAttribute("data-1p-ignore", "");
+  await expect(key).toHaveAttribute("data-agent-secret", "");
+  const group = key.locator("xpath=ancestor::*[@data-slot='input-group'][1]");
+  await expect(
+    group.getByRole("button", { name: "Connect", exact: true })
+  ).toHaveCount(1);
+  await key.focus();
+  await pasteInto(key, "  sk-ant-api03-9c1e\n");
+  await expect(key).toHaveValue("sk-ant-api03-9c1e");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText("Connected, …9c1e")).toBeVisible();
 });
 
 test("a saved secret shows only its last four, and Replace empties the field for a new one", async ({

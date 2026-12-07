@@ -936,7 +936,7 @@
       "name": "connect-api-key-01",
       "type": "registry:block",
       "title": "Connect API key",
-      "description": "Choose a service, paste its key, and see it connect, in one card with no dialog.",
+      "description": "Choose a service, paste its key, and see it connect, in one place with no dialog.",
       "dependencies": [
         "@stylexjs/stylex"
       ],
@@ -944,12 +944,12 @@
         "@damsko/alert-dialog",
         "@damsko/brand-icon",
         "@damsko/button",
-        "@damsko/card",
         "@damsko/dropdown-menu",
         "@damsko/field",
         "@damsko/form",
         "@damsko/hooks",
         "@damsko/input",
+        "@damsko/input-group",
         "@damsko/item",
         "@damsko/lib",
         "@damsko/text"
