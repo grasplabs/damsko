@@ -34,7 +34,7 @@ import type {
   TableState,
   Updater,
 } from "@tanstack/react-table";
-import { definePrimitive } from "@ui-sdk/core";
+import { createFocusRecovery, definePrimitive } from "@ui-sdk/core";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import {
   isValidElement,
@@ -52,7 +52,6 @@ import type {
   ReactNode,
   TouchEvent,
 } from "react";
-import { flushSync } from "react-dom";
 
 import { useI18n, useLocale } from "../../lib/i18n";
 import type { I18nCatalog } from "../../lib/i18n";
@@ -240,9 +239,11 @@ export interface DataTableSort {
   order: "ascending" | "descending";
 }
 
-/** A grave action's question, and what it says will happen. */
+/** The question the table asks before a grave bulk action or a row's action with `confirm`. */
 export interface DataTableConfirm {
+  /** The question ("Delete this report?"). */
   title: string;
+  /** What will happen, and that it cannot be undone. */
   description: string;
 }
 
@@ -1760,13 +1761,14 @@ const Selected = <Row extends RowData>({
   ctx: { model, props, words, unit },
   onAct,
   onAsk,
-  onClear,
+  holdBar,
 }: {
   ctx: Ctx<Row>;
   onAct: (action: DataTableAction) => void;
   /** A grave action asks first: the action, and the button that asked. */
   onAsk: (action: DataTableAction, from: HTMLElement) => void;
-  onClear: () => void;
+  /** Binds the bar, so focus is given on when it leaves with focus in it. */
+  holdBar: (bar: HTMLFieldSetElement | null) => (() => void) | undefined;
 }) => {
   const count = (
     <span
@@ -1788,6 +1790,7 @@ const Selected = <Row extends RowData>({
   }
   return (
     <fieldset
+      ref={holdBar}
       aria-label={words.withChosen(unit.other)}
       {...stylex.props(styles.bulk)}
     >
@@ -1825,7 +1828,12 @@ const Selected = <Row extends RowData>({
           </Button>
         );
       })}
-      <Button variant="outline" onClick={onClear}>
+      <Button
+        variant="outline"
+        onClick={() => {
+          model.table.resetRowSelection(true);
+        }}
+      >
         {words.clear}
       </Button>
     </fieldset>
@@ -1837,14 +1845,14 @@ const Bar = <Row extends RowData>({
   fields,
   onAct,
   onAsk,
-  onClear,
+  holdBar,
   onExport,
 }: {
   ctx: Ctx<Row>;
   fields: readonly DataTableFilterField[];
   onAct: (action: DataTableAction) => void;
   onAsk: (action: DataTableAction, from: HTMLElement) => void;
-  onClear: () => void;
+  holdBar: (bar: HTMLFieldSetElement | null) => (() => void) | undefined;
   onExport: () => void;
 }) => {
   const { model, props, words, unit } = ctx;
@@ -1883,7 +1891,7 @@ const Bar = <Row extends RowData>({
         />
       )}
       {selectable && (
-        <Selected ctx={ctx} onAct={onAct} onAsk={onAsk} onClear={onClear} />
+        <Selected ctx={ctx} onAct={onAct} onAsk={onAsk} holdBar={holdBar} />
       )}
       {exportable && (
         // At the end with View beside it; where the count stands before it, the count already
@@ -2462,16 +2470,26 @@ const controlOf = (row: Element | undefined, order: readonly string[]) =>
 
 const TARGET = "[data-row-target]";
 const MENU = "[data-row-actions] button";
-const CHECK = "[role=checkbox]";
+/** The row's selection box, not a checkbox of a cell's or of a detail's own. */
+const CHECK = "[data-select] [role=checkbox]";
+const BOX = "[data-slot=table-container]";
+
+/** The rows of a body that hold data: a detail open under a row is part of that row, not one. */
+const dataRows = (rows: HTMLTableSectionElement) =>
+  [...rows.rows].filter(
+    (each) => each.querySelector(":scope > td > [data-detail]") === null
+  );
 
 /**
  * Where focus goes once an action has taken away what asked for it (UI SDK's `finalFocus`, which a
- * menu or a dialog asks as it closes and, when focus was lost, once more a moment later): nothing
- * while what asked is still there, so it goes back to it. Else, for a row's menu, its own row's
- * target or checkbox, then the row now in its place, then those after it and before it (each its
- * target, its menu or its checkbox); else the head's checkbox while it is in use, the table's box
- * while it scrolls, and the first control in the table's root (its search, View). Never the table
- * itself.
+ * menu or a dialog asks as it closes and, when focus was lost, once more a moment later; and the
+ * bar's focus recovery as the bar leaves): nothing while what asked is still there, so it goes
+ * back to it. Else, for a row's menu, its own row's target or selection box, then the row now in
+ * its place, then those after it and before it (each its target, its menu or its selection box; a
+ * detail open under a row is not a row); else the head's selection box while it is in use, the
+ * table's box while it scrolls and is a stop, and the first other control in the table's root
+ * (its search, a column's sort, View). Never the table, nor the box once it has stopped
+ * scrolling.
  */
 const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
   if (seat === null || seat.trigger?.isConnected === true) {
@@ -2482,7 +2500,7 @@ const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
     const own = row.element.isConnected
       ? controlOf(row.element, [TARGET, CHECK])
       : undefined;
-    const now = [...row.rows.rows];
+    const now = dataRows(row.rows);
     const order = [
       ...now.slice(row.index),
       ...now.slice(0, row.index).toReversed(),
@@ -2500,11 +2518,14 @@ const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
   if (takes(head)) {
     return head;
   }
-  // The box, measured now as Table measures it (a pixel's rounding is not a scroll): its
-  // `tabindex` lags a removal until its observer runs.
-  const box = root?.querySelector("[data-slot=table-container]");
+  // The box, while it scrolls, measured now as Table measures it (a pixel's rounding is not a
+  // scroll), and only while it is a stop: its `tabindex` follows a change in size a frame later,
+  // when Table's observer runs, so a box that has just stopped scrolling may still have one, and a
+  // box that has just begun may not have one yet.
+  const box = root?.querySelector(BOX);
   if (
     takes(box) &&
+    box.tabIndex >= 0 &&
     (box.scrollWidth > box.clientWidth + 1 ||
       box.scrollHeight > box.clientHeight + 1)
   ) {
@@ -2514,7 +2535,7 @@ const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
     ...(root?.querySelectorAll<HTMLElement>(
       "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
     ) ?? none),
-  ].find((each) => takes(each) && each.tagName !== "TABLE");
+  ].find((each) => takes(each) && each.tagName !== "TABLE" && each !== box);
 };
 
 /** A row's actions menu. */
@@ -2548,7 +2569,11 @@ const RowMenu = ({
             seat.current = {
               trigger,
               root: row.closest("[data-slot=data-table]"),
-              row: { element: row, rows, index: row.sectionRowIndex },
+              row: {
+                element: row,
+                rows,
+                index: dataRows(rows).indexOf(row),
+              },
             };
           }
         }}
@@ -2666,7 +2691,11 @@ const DataRow = <Row extends RowData>({
         model.isOpen(row.id) && (
           <TableRow>
             <TableCell colSpan={model.span}>
-              <div id={detailId(row.id)} {...stylex.props(styles.detail)}>
+              <div
+                id={detailId(row.id)}
+                data-detail=""
+                {...stylex.props(styles.detail)}
+              >
                 {detail(row.original)}
               </div>
             </TableCell>
@@ -2926,6 +2955,20 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const view: View<Row> = { model, props, words, unit };
   const [asking, setAsking] = useState<Asking | null>(null);
   const [askOpen, setAskOpen] = useState(false);
+  // The bar leaves with the selection, however it is cleared (an action done, Clear, the page).
+  // UI SDK's focus recovery hears whether focus is in it as it leaves, or fell to the page from
+  // it, and a microtask later gives focus where the table's chooser says; focus that was never in
+  // the bar (a press that does not focus a button, as in WebKit) is left where it is.
+  // oxlint-disable-next-line react/hook-use-state -- a ref callback made once, never replaced
+  const [holdBar] = useState(() => {
+    const recovery = createFocusRecovery({
+      fallback: () => focusAfter({ trigger: null, root: holder.current }),
+    });
+    return (bar: HTMLFieldSetElement | null) =>
+      bar === null
+        ? undefined
+        : recovery.bind(bar, { key: "bar", props: null });
+  });
   const ctx: Ctx<Row> = {
     ...view,
     ask: (question) => {
@@ -2968,18 +3011,6 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
     }
     const toast = props.toaster ?? pageToast;
     toast(said, undo && { action: { label: words.undo, onAction: undo } });
-  };
-  // What takes the bar away with the selection (an action done at once, Clear) closes no popup that
-  // could hand focus on: once the change is drawn, and only when focus went with it, it goes where
-  // the table's chooser says, as after a row's menu or the confirm.
-  const leaveBar = (change: () => void) => {
-    flushSync(change);
-    const active = document.activeElement;
-    if (active === null || active === document.body || !active.isConnected) {
-      focusAfter({ trigger: null, root: holder.current })?.focus({
-        preventScroll: true,
-      });
-    }
   };
   // Export: the rows found, every page, in the columns shown.
   const handleExport = () => {
@@ -3032,11 +3063,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
             <Bar
               ctx={ctx}
               fields={fields}
-              onAct={(action) => {
-                leaveBar(() => {
-                  handleAct(action);
-                });
-              }}
+              onAct={handleAct}
               onAsk={(action, from) => {
                 ctx.ask({
                   label: action.label,
@@ -3048,11 +3075,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
                   seat: { trigger: from, root: holder.current },
                 });
               }}
-              onClear={() => {
-                leaveBar(() => {
-                  model.table.resetRowSelection(true);
-                });
-              }}
+              holdBar={holdBar}
               onExport={handleExport}
             />
           )}

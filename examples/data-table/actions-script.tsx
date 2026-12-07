@@ -1,13 +1,18 @@
 // Row actions a spec drives (tests/data-table.spec.ts): where focus goes after a row's action.
 // `window.dataTableActionsScript.set` gives the table its rows (by id), the rows whose reports have
-// actions, and whether rows open a page, can be chosen, are searched and scroll in a box of their
-// own. Renamed, a report changes nothing; handed over, it keeps its row with nothing left to do;
-// archived, it leaves the list; deleted, it asks first in the table's Alert dialog, and a yes
-// takes it from the list; a note is written in the field under the table, which the action gives
-// focus to itself.
+// actions, and whether rows open a page, can be chosen, are searched, sort, open a detail with a
+// checkbox of its own and scroll in a box of their own. Renamed, a report changes nothing; handed
+// over, it keeps its row with nothing left to do; archived, it leaves the list; deleted, it asks
+// first in the table's Alert dialog, and a yes takes it from the list; a note is written in the
+// field under the table, which the action gives focus to itself; "Note after asking" asks first,
+// then tries the same.
 "use client";
 
-import { DataTable } from "@grasp-os/ui/components/data-table";
+import { Checkbox } from "@grasp-os/ui/components/checkbox";
+import {
+  DataTable,
+  rowExpandingFeature,
+} from "@grasp-os/ui/components/data-table";
 import type { DataTableRowAction } from "@grasp-os/ui/components/data-table";
 import { Input } from "@grasp-os/ui/components/input";
 import { useEffect, useRef, useState } from "react";
@@ -26,6 +31,10 @@ interface Setup {
   searchable?: boolean;
   /** The tallest the table grows: past it, its rows scroll in its box. */
   height?: string;
+  /** The report column sorts. */
+  sortable?: boolean;
+  /** Each row opens a detail with a checkbox of its own. */
+  detail?: boolean;
 }
 
 declare global {
@@ -82,6 +91,16 @@ export default function DataTableActionsScript() {
             },
           },
           {
+            label: "Note after asking",
+            confirm: {
+              title: `Write a note on ${report.name}?`,
+              description: "The note's field under the table takes it.",
+            },
+            onSelect: () => {
+              note.current?.focus();
+            },
+          },
+          {
             label: "Write a note",
             onSelect: () => {
               // The table is drawn again, and the note's field has focus.
@@ -94,12 +113,19 @@ export default function DataTableActionsScript() {
   return (
     <>
       <DataTable
+        // Its features are set as it is first drawn: a detail draws it anew.
+        key={setup.detail === true ? "detail" : "plain"}
         aria-label="Reports"
         rows={rows}
         getRowId={(report) => report.id}
         unit={{ one: "report", other: "reports" }}
         columns={[
-          { id: "name", header: "Report", value: (report) => report.name },
+          {
+            id: "name",
+            header: "Report",
+            value: (report) => report.name,
+            sortable: setup.sortable,
+          },
           { id: "owner", header: "Owner", value: (report) => report.owner },
         ]}
         selectable={setup.selectable}
@@ -109,6 +135,27 @@ export default function DataTableActionsScript() {
           setup.links === true ? (report) => `#report-${report.id}` : undefined
         }
         rowActions={actionsFor}
+        // The chosen rows' one action asks first, then tries to give the note's field focus.
+        actions={[
+          {
+            label: "Note after asking",
+            severity: "grave",
+            confirm: {
+              title: "Write a note on these reports?",
+              description: "The note's field under the table takes it.",
+            },
+            run: () => {
+              note.current?.focus();
+              return undefined;
+            },
+          },
+        ]}
+        features={setup.detail === true ? [rowExpandingFeature] : undefined}
+        renderDetailPanel={
+          setup.detail === true
+            ? (report) => <Checkbox aria-label={`Pin ${report.name}`} />
+            : undefined
+        }
       />
       <Input ref={note} aria-label="Note" />
     </>

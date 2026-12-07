@@ -139,7 +139,8 @@ test("Archive is done at once and undone from its toast; Delete asks first and C
     .getByRole("checkbox", { name: "Choose Quarterly summary" })
     .click();
   const bar = page.getByRole("group", { name: "With the chosen reports" });
-  await bar.getByRole("button", { name: "Archive" }).click();
+  // By key, so focus is in the bar: a press in WebKit never puts it there, and focus is left be.
+  await bar.getByRole("button", { name: "Archive" }).press("Enter");
   await expect(
     names(table).filter({ hasText: "Quarterly summary" })
   ).toHaveCount(0);
@@ -234,6 +235,42 @@ test("Clear takes the bar away with the choice, and the head's checkbox takes fo
   await expect(
     page.getByRole("checkbox", { name: "Choose every report shown" })
   ).toBeFocused();
+});
+
+test("a bar's action done while focus was never in the bar leaves focus where it was", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "rows");
+  const table = page.getByRole("table", { name: "Reports" });
+  await page
+    .getByRole("checkbox", { name: "Choose Travel policy" })
+    .press("Space");
+  // As a press in WebKit leaves it: focus on the page, never on the bar's button.
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  });
+  await page
+    .getByRole("group", { name: "With the chosen reports" })
+    .getByRole("button", { name: "Archive" })
+    .dispatchEvent("click");
+  await expect(names(table).filter({ hasText: "Travel policy" })).toHaveCount(
+    0
+  );
+  // Two frames on, nothing has moved it.
+  const onPage = await page.evaluate(
+    async () =>
+      // oxlint-disable-next-line promise/avoid-new -- two frames, which have no promise of their own
+      await new Promise<boolean>((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            resolve(document.activeElement === document.body);
+          });
+        });
+      })
+  );
+  expect(onPage).toBe(true);
 });
 
 test("a row's toggle opens its summary under it and says so", async ({
@@ -729,6 +766,8 @@ const arrange = async (
     selectable?: boolean;
     searchable?: boolean;
     height?: string;
+    sortable?: boolean;
+    detail?: boolean;
   }
 ) => {
   await openExample(page, "data-table", "actions-script");
@@ -864,6 +903,98 @@ test("archived, a report whose table then stops scrolling, with no row left to t
   expect(await tableTookFocus(table)).toBe(false);
 });
 
+test("archived, a report whose table then stops scrolling, with nothing before the table, gives focus to the next control in it, never the box", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1"],
+    sortable: true,
+    height: "12rem",
+  });
+  const box = page.locator("[data-slot=table-container]");
+  await expect(box).toHaveAttribute("tabindex", "0");
+  await actOnRow(page, "Quarterly summary", "Archive");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(box).not.toHaveAttribute("tabindex");
+  // The box that stopped scrolling is no stop any more: the column's sort, the first control left.
+  await expect(sortBy(table, "Report")).toBeFocused();
+});
+
+test("archived, the last report passes the checkbox in an open detail for the row before's menu", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1", "r4"],
+    detail: true,
+  });
+  await page.getByRole("button", { name: "Open Quarterly summary" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: "Pin Quarterly summary" })
+  ).toBeVisible();
+  await actOnRow(page, "Office move plan", "Archive");
+  await expect(
+    table.getByRole("button", { name: "Actions for Office move plan" })
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole("button", { name: "Actions for Quarterly summary" })
+  ).toBeFocused();
+});
+
+test("a row's action asked first cannot give focus to a field of its own: it goes back to the row's menu", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1"],
+  });
+  await actOnRow(page, "Quarterly summary", "Note after asking");
+  const dialog = page.getByRole("alertdialog");
+  // Asked, the page behind the Alert dialog is held (`inert`) a paint later; a person answers after.
+  await expect(
+    page.locator("[inert]").getByRole("textbox", { name: "Note" })
+  ).toHaveCount(1);
+  await dialog
+    .getByRole("button", { name: "Note after asking", exact: true })
+    .press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(
+    table.getByRole("button", { name: "Actions for Quarterly summary" })
+  ).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Note" })).not.toBeFocused();
+});
+
+test("a bulk action asked first cannot give focus to a field of its own: once the bar has gone, the head's checkbox takes it", async ({
+  page,
+}) => {
+  await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: [],
+    selectable: true,
+  });
+  await page
+    .getByRole("checkbox", { name: "Choose Supplier list for the spring" })
+    .press("Space");
+  await page
+    .getByRole("group", { name: "With the chosen reports" })
+    .getByRole("button", { name: "Note after asking" })
+    .press("Enter");
+  const dialog = page.getByRole("alertdialog");
+  // Asked, the page behind the Alert dialog is held (`inert`) a paint later; a person answers after.
+  await expect(
+    page.locator("[inert]").getByRole("textbox", { name: "Note" })
+  ).toHaveCount(1);
+  await dialog
+    .getByRole("button", { name: "Note after asking", exact: true })
+    .press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("checkbox", { name: "Choose every report shown" })
+  ).toBeFocused();
+  await expect(page.getByRole("textbox", { name: "Note" })).not.toBeFocused();
+});
+
 test("archived, the only row of a table that chooses rows passes the head's checkbox out of use for the search, never the table", async ({
   page,
 }) => {
@@ -908,6 +1039,41 @@ test("deleted after the table's question, a report gives focus to the row now in
   await expect(
     table.getByRole("button", {
       name: "Actions for Supplier list for the spring",
+    })
+  ).toBeFocused();
+});
+
+test("a report shared to read has no menu, and a row's Delete asks before the report goes", async ({
+  page,
+}) => {
+  await openExample(page, "data-table", "rows");
+  const table = page.getByRole("table", { name: "Reports" });
+  const count = page.getByText(/ chosen$/u);
+  await expect(count).toHaveText("0 of 9 chosen");
+  await expect(
+    table.getByRole("button", { name: "Actions for Travel policy" })
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole("checkbox", { name: "Choose Travel policy" })
+  ).toBeVisible();
+  await actOnRow(page, "Office move plan", "Delete");
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toHaveAccessibleName("Delete Office move plan?");
+  await dialog.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(count).toHaveText("0 of 9 chosen");
+  await actOnRow(page, "Office move plan", "Delete");
+  await dialog
+    .getByRole("button", { name: "Delete", exact: true })
+    .press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(count).toHaveText("0 of 8 chosen");
+  await expect(
+    names(table).filter({ hasText: "Office move plan" })
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole("button", {
+      name: "Actions for Hiring plan for the summer",
     })
   ).toBeFocused();
 });

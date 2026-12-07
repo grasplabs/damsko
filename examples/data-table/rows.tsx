@@ -11,6 +11,9 @@ import { useEffect, useState } from "react";
 import { reports as start } from "./reports";
 import type { Report } from "./reports";
 
+/** Travel policy is shared with you to read: nothing to do to it here. */
+const shared = "r6";
+
 const summaries: Record<string, string> = {
   r1: "Revenue, costs and the three numbers the board asked for.",
   r2: "Twelve suppliers, with contacts and the terms agreed in October.",
@@ -18,7 +21,8 @@ const summaries: Record<string, string> = {
 };
 
 // Choose rows, then act on them from the bar: Archive is undone from its toast, Delete asks first.
-// A row opens to its summary, and has its own actions menu. The Filter builder narrows the rows.
+// A row opens to its summary, and has its own actions menu, whose Delete asks first too; a report
+// shared with you to read has none. The Filter builder narrows the rows.
 export default function DataTableRows() {
   // A page has one Toaster at its root; this example keeps its own queue, so its toasts stay its own on a page of many.
   const [toaster] = useState(() => createToaster());
@@ -77,15 +81,30 @@ export default function DataTableRows() {
                   },
           },
         ]}
-        rowActions={(report) => [
-          { label: "Rename", onSelect: () => {} },
-          {
-            label: "Archive",
-            onSelect: () => {
-              remove([report.id]);
-            },
-          },
-        ]}
+        rowActions={(report) =>
+          report.id === shared
+            ? []
+            : [
+                { label: "Rename", onSelect: () => {} },
+                {
+                  label: "Archive",
+                  onSelect: () => {
+                    remove([report.id]);
+                  },
+                },
+                {
+                  label: "Delete",
+                  confirm: {
+                    title: `Delete ${report.name}?`,
+                    description:
+                      "It goes for good, with its history and comments.",
+                  },
+                  onSelect: () => {
+                    remove([report.id]);
+                  },
+                },
+              ]
+        }
         columns={[
           {
             id: "name",
