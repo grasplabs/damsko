@@ -969,7 +969,7 @@
   --damsko-sidebar-secondary-foreground: light-dark(oklch(0.52 0 0), oklch(0.72 0 0));
   /* A mark quieter than the rows' words: the chevrons at the end of a person's row. */
   --damsko-sidebar-tertiary-foreground: light-dark(oklch(0.64 0 0), oklch(0.6 0 0));
-  /* The line drawn inside the page card's edge, round every corner; the card has no lift. */
+  /* The page card's edge beside an inset sidebar: a hairline border, round every corner, which every line inside the card meets; the card has no lift. */
   --damsko-sidebar-card-border: light-dark(oklch(0 0 0 / 0.1), oklch(1 0 0 / 0.1));
   /* Sidebar: sidebar sizes. */
   /* The room between two rows. */

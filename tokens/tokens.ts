@@ -3599,7 +3599,7 @@ export const groups: TokenGroup[] = [
             category: "colors",
             value: "oklch(0 0 0 / 0.1)",
             dark: "oklch(1 0 0 / 0.1)",
-            use: "The line drawn inside the page card's edge, round every corner; the card has no lift.",
+            use: "The page card's edge beside an inset sidebar: a hairline border, round every corner, which every line inside the card meets; the card has no lift.",
           },
         ],
       },

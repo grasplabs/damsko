@@ -146,13 +146,17 @@ test("in forced colours the card keeps its edge, a 1px border in the system's in
  * and the edge's own pixels in rows clear of the rule, as luminance (0 to 255).
  */
 const meeting = async (page: Page) => {
-  const { inner } = await cardAndBar(page);
-  const ruleY = await page
+  // The bar's own box, in the same coordinates the screenshot's clip takes: its start is the
+  // card's inner edge, its foot the rule.
+  const bar = await page
     .getByRole("main")
     .locator("header")
     .first()
-    .evaluate((bar) => bar.getBoundingClientRect().bottom);
-  const clip = { x: inner.left - 4, y: ruleY - 6, width: 16, height: 12 };
+    .evaluate((header) => {
+      const { left, bottom } = header.getBoundingClientRect();
+      return { left, bottom };
+    });
+  const clip = { x: bar.left - 4, y: bar.bottom - 6, width: 16, height: 12 };
   const shot = await page.screenshot({ clip, scale: "device" });
   return await page.evaluate(
     async ({ png, across }) => {
@@ -180,14 +184,16 @@ const meeting = async (page: Page) => {
       };
       const ratio = width / across;
       // Inside the card, well clear of its edge: the ground, and the rule's rows by their ink.
-      const inside = width - 1;
-      const ground = lum(inside, 0);
+      // A pixel in from the clip's rim, which a fractional ratio may cut.
+      const inside = width - 2;
+      const above = 1;
+      const ground = lum(inside, above);
       const ruleRows = Array.from({ length: height }, (_, y) => y).filter(
         (y) => lum(inside, y) < ground - 2
       );
       // The edge's columns: darker than the ground in the clip's first row, clear of the rule.
       const edgeColumns = Array.from({ length: width }, (_, x) => x).filter(
-        (x) => x >= Math.floor(4 * ratio) - 1 && lum(x, 0) < ground - 2
+        (x) => x >= Math.floor(4 * ratio) - 1 && lum(x, above) < ground - 2
       );
       return {
         ground,
@@ -195,7 +201,7 @@ const meeting = async (page: Page) => {
           rule: lum(inside, y),
           pixels: Array.from({ length: width }, (_, x) => lum(x, y)),
         })),
-        edge: edgeColumns.map((x) => ({ x, ink: lum(x, 0) })),
+        edge: edgeColumns.map((x) => ({ x, ink: lum(x, above) })),
       };
     },
     { png: shot.toString("base64"), across: clip.width }
