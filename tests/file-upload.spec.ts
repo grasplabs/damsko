@@ -42,7 +42,7 @@ test("the keyboard reaches Choose files, and Enter opens the picker", async ({
 
 for (const [component, name] of [
   ["file-upload", "Choose files"],
-  ["image-upload", /^Change/u],
+  ["image-upload", /Change picture$/u],
 ] as const) {
   test(`${component}: focus taken before the page wakes stays on the control as it does`, async ({
     page,
@@ -207,7 +207,9 @@ test("an image upload is the well itself: pressing it opens the picker, and it r
   page,
 }) => {
   await openExample(page, "image-upload", "basic");
-  await choose(page, /^Change/u, [file("notes.txt", "text/plain", 2000)]);
+  await choose(page, /Change picture$/u, [
+    file("notes.txt", "text/plain", 2000),
+  ]);
   await expect(
     page.getByText("notes.txt is not a kind of picture this takes.").first()
   ).toBeVisible();
@@ -222,7 +224,7 @@ test("an image upload saves a new picture, and remove puts the old one back", as
   page,
 }) => {
   await openExample(page, "image-upload", "basic");
-  await choose(page, /^Change/u, [file("face.png", "image/png", 2000)]);
+  await choose(page, /Change picture$/u, [file("face.png", "image/png", 2000)]);
   await expect(
     page.getByRole("status").filter({ hasText: /^Saving$/u })
   ).toHaveCount(1);
@@ -238,7 +240,9 @@ test("in a setting's row, a refusal is one short line without the file's name", 
   page,
 }) => {
   await openExample(page, "image-upload", "setting");
-  await choose(page, /^Change/u, [file("notes.txt", "text/plain", 2000)]);
+  await choose(page, /Change picture$/u, [
+    file("notes.txt", "text/plain", 2000),
+  ]);
   await expect(
     page.getByText("Not a kind of picture this takes.").first()
   ).toBeVisible();

@@ -131,7 +131,7 @@ test("an image upload's new picture shows under the product's policy", async ({
   await underPolicy(page);
   await openExample(page, "image-upload", "basic");
   const chooser = await pickerFrom(page, async () => {
-    await page.getByRole("button", { name: /^Change/u }).click();
+    await page.getByRole("button", { name: /Change picture$/u }).click();
   });
   // A 1px PNG.
   await chooser.setFiles({
