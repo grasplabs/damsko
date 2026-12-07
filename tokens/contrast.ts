@@ -1,6 +1,7 @@
 // Contrast, measured: oklch() to sRGB, alpha laid over its ground, then the WCAG 2 ratio. Used by
 // the token generator, which writes the measured pairs into tokens.json and fails when a text pair
-// drops under 4.5:1. Only the forms the tokens use are read: oklch(L C H) and oklch(L C H / A).
+// drops under 4.5:1. Only the forms the tokens use are read: oklch(L C H), oklch(L C H / A), and a
+// tint laid over a ground as one solid colour, color-mix(in srgb, oklch(…) P%, oklch(…)).
 
 interface Rgba {
   r: number;
@@ -55,6 +56,26 @@ const over = (top: Rgba, ground: Rgba): Rgba => ({
   r: top.r * top.a + ground.r * (1 - top.a),
 });
 
+const MIX =
+  /^color-mix\(\s*in srgb\s*,\s*(?<top>oklch\([^)]*\))\s+(?<share>[\d.]+)%\s*,\s*(?<ground>oklch\([^)]*\))\s*\)$/u;
+
+/**
+ * A colour the tokens write: an oklch() colour, or color-mix(in srgb, A P%, B), which is A laid
+ * over B at P% (in sRGB a mix is the same blend as a colour with that alpha laid over the other).
+ */
+export const parseColour = (colour: string): Rgba => {
+  const mix = MIX.exec(colour.trim());
+  if (mix?.groups === undefined) {
+    return parseOklch(colour);
+  }
+  const top = parseOklch(mix.groups.top ?? "");
+  const share = Number(mix.groups.share) / 100;
+  return over(
+    { ...top, a: top.a * share },
+    parseOklch(mix.groups.ground ?? "")
+  );
+};
+
 const channel = (value: number) =>
   value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 
@@ -70,16 +91,16 @@ export const contrast = (
   ground: string,
   base?: string
 ): number => {
-  let back = parseOklch(ground);
+  let back = parseColour(ground);
   if (back.a < 1) {
     if (base === undefined || base === "") {
       throw new Error(
         `A ground with alpha needs the ground under it: ${ground}`
       );
     }
-    back = over(back, parseOklch(base));
+    back = over(back, parseColour(base));
   }
-  const front = over(parseOklch(text), back);
+  const front = over(parseColour(text), back);
   const [light, dark] = [luminance(front), luminance(back)].toSorted(
     (x, y) => y - x
   );
@@ -88,7 +109,7 @@ export const contrast = (
 
 /** The colour as a hex string (after clipping into sRGB), for people who need one. */
 export const toHex = (colour: string): string => {
-  const { r, g, b, a } = parseOklch(colour);
+  const { r, g, b, a } = parseColour(colour);
   const hex = [r, g, b, ...(a < 1 ? [a] : [])]
     .map((value) =>
       Math.round(value * 255)

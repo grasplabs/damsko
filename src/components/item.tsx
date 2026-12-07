@@ -360,7 +360,7 @@ const styles = stylex.create({
   // where fills and shadows are dropped, a hairline drawn inside it. Never its outline, which is
   // the keyboard's ring.
   edge: {
-    position: "relative",
+    position: { default: null, [FORCED]: "relative" },
     "::after": {
       content: { default: "none", [FORCED]: '""' },
       position: "absolute",
@@ -387,16 +387,51 @@ const styles = stylex.create({
   statusMark: {
     display: "inline-flex",
     flexShrink: 0,
+    pointerEvents: "none",
     color: { default: colors.success, [FORCED]: "CanvasText" },
   },
   // A row that holds a stretched press: the press's target covers it.
   stretched: { position: "relative" },
   // Out of use: dimmed as a disabled Button is, with no light under a pointer.
   disabled: { opacity: sizes.opacityDisabled, cursor: "not-allowed" },
-  // A row that answers a pointer: its tint (ItemTint) lies over its own fill, under its words.
+  // A row that answers a pointer lights under it, as a ghost button does. Its fill changes from
+  // one real colour to another, so it fades by itself, and its edge (a box shadow) stays on top.
   link: {
     cursor: "pointer",
-    isolation: "isolate",
+    transitionProperty: "background-color",
+    transitionDuration: duration.hover,
+    transitionTimingFunction: duration.ease,
+  },
+  // The press is written under the hover's media query too, as Button's: a hover inside a media
+  // query outranks a bare :active, and the pressed fill never showed under a mouse.
+  linkPlain: {
+    backgroundColor: {
+      default: "transparent",
+      ":hover": { default: null, [HOVER]: colors.accent },
+      ":active": { default: colors.accentActive, [HOVER]: colors.accentActive },
+    },
+  },
+  // A surface with a fill of its own keeps a solid one under the pointer and the press: the tints
+  // as one colour each, so nothing behind the page ever shows through the row.
+  linkOutline: {
+    backgroundColor: {
+      default: colors.card,
+      ":hover": { default: null, [HOVER]: colors.controlHoverSolid },
+      ":active": {
+        default: colors.controlActiveSolid,
+        [HOVER]: colors.controlActiveSolid,
+      },
+    },
+  },
+  linkMuted: {
+    backgroundColor: {
+      default: colors.muted,
+      ":hover": { default: null, [HOVER]: colors.accentSolid },
+      ":active": {
+        default: colors.accentActiveSolid,
+        [HOVER]: colors.accentActiveSolid,
+      },
+    },
   },
   // A row whose actions, header or footer may wrap: on lines of their own, a gap between them.
   wraps: { flexWrap: "wrap", rowGap: space["2"] },
@@ -762,51 +797,10 @@ const waits = stylex.create({
   description: { display: "flex", width: "14rem", maxWidth: "100%" },
 });
 
-// The tint a pressable row takes under a pointer and a press: a layer of its own over the row's
-// fill and under its words, so the fill stays solid (nothing behind the page shows through) and the
-// tint fades in and out. A press deepens it, under a mouse too.
-const tints = stylex.create({
-  tint: {
-    position: "absolute",
-    inset: 0,
-    zIndex: -1,
-    borderRadius: "inherit",
-    cornerShape: "inherit",
-    pointerEvents: "none",
-    opacity: {
-      default: 0,
-      [stylex.when.ancestor(":hover", itemMarker)]: { default: 0, [HOVER]: 1 },
-      [stylex.when.ancestor(":active", itemMarker)]: { default: 1, [HOVER]: 1 },
-    },
-    transitionProperty: "opacity, background-color",
-    transitionDuration: duration.hover,
-    transitionTimingFunction: duration.ease,
-  },
-  // A ghost button's tints, on a row with no fill or on the muted one.
-  quiet: {
-    backgroundColor: {
-      default: colors.accent,
-      [stylex.when.ancestor(":active", itemMarker)]: {
-        default: colors.accentActive,
-        [HOVER]: colors.accentActive,
-      },
-    },
-  },
-  // An outlined row's: a control's.
-  outline: {
-    backgroundColor: {
-      default: colors.controlHover,
-      [stylex.when.ancestor(":active", itemMarker)]: {
-        default: colors.controlActive,
-        [HOVER]: colors.controlActive,
-      },
-    },
-  },
-});
-const tintOf = {
-  default: tints.quiet,
-  outline: tints.outline,
-  muted: tints.quiet,
+const linkLooks = {
+  default: styles.linkPlain,
+  outline: styles.linkOutline,
+  muted: styles.linkMuted,
 } as const;
 const looks = {
   default: styles.plain,
@@ -1165,7 +1159,7 @@ const lookOf = (
     looks[variant],
     (variant === "outline" || active || status !== undefined) && styles.edge,
     pressed && [styles.stretched, styles.focusBand],
-    pressed && !disabled && styles.link,
+    pressed && !disabled && [styles.link, linkLooks[variant]],
     pressed && disabled && styles.disabled,
     wraps && styles.wraps,
     active && styles.active,
@@ -1179,12 +1173,15 @@ const Parts = ({
   size = "default",
   loading = false,
   status,
-  "aria-pressed": pressed,
-}: RowShape) => (
+  toggles,
+}: RowShape & {
+  /** Whether the row is drawn as a toggle button, whose pressed state says its status. */
+  toggles: boolean;
+}) => (
   <RowSize value={size}>
     <RowLoading value={loading}>
       <RowStatus value={status}>
-        <RowToggles value={pressed !== undefined}>{parts}</RowToggles>
+        <RowToggles value={toggles}>{parts}</RowToggles>
       </RowStatus>
     </RowLoading>
   </RowSize>
@@ -1204,14 +1201,16 @@ const PressRow = ({
     disabled = false,
     showChevron = true,
     loading = false,
-    variant = "default",
+    status,
   } = shape;
   const linked = href !== undefined && href !== "";
+  // Only a row drawn as a button is a toggle: a link's or a router's element takes no aria-pressed.
+  const toggles = pressed !== undefined && !linked && element === undefined;
   const press: Press = {
     id,
     href: linked ? href : undefined,
     onClick,
-    pressed,
+    pressed: toggles ? pressed : undefined,
     element,
     active,
     disabled,
@@ -1219,20 +1218,13 @@ const PressRow = ({
   return (
     <div
       data-slot="item"
+      data-status={status}
       aria-busy={loading || undefined}
       {...lookOf(shape, true)}
     >
-      {/* The open one keeps its selected fill under a pointer: no tint over it. */}
-      {!disabled && !active && (
-        <span
-          aria-hidden="true"
-          data-slot="item-tint"
-          {...stylex.props(tints.tint, tintOf[variant])}
-        />
-      )}
       {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- compiled */}
       <TitlePress value={press}>
-        <Parts {...shape} />
+        <Parts {...shape} toggles={toggles} />
       </TitlePress>
       {(linked || element !== undefined) && showChevron && <Chevron />}
     </div>
@@ -1251,7 +1243,7 @@ const Row = ({ children, asChild = false, ...props }: ItemProps) => {
     parts,
     wraps: holds(parts, [ItemActions, ItemHeader, ItemFooter]),
   };
-  const { href, onClick, active = false, loading = false } = shape;
+  const { href, onClick, active = false, loading = false, status } = shape;
   if (
     element !== undefined ||
     (href !== undefined && href !== "") ||
@@ -1262,11 +1254,12 @@ const Row = ({ children, asChild = false, ...props }: ItemProps) => {
   return (
     <div
       data-slot="item"
+      data-status={status}
       aria-current={active ? "true" : undefined}
       aria-busy={loading || undefined}
       {...lookOf(shape, false)}
     >
-      <Parts {...shape} />
+      <Parts {...shape} toggles={false} />
     </div>
   );
 };
@@ -1288,9 +1281,10 @@ export const Item = (props: ItemProps) => {
 
 /**
  * The mark of a row whose `status` is `complete`: a check in the success colour, so the row says it
- * by more than its edge's colour. Put it where it reads best, in ItemActions or after ItemContent;
- * it draws nothing while the row is not complete. Hidden from a screen reader, which hears the
- * status after the title.
+ * by more than its edge's colour. Put it straight in the Item, after ItemContent, never in
+ * ItemActions (which stand above a pressable row's press, and would stand empty while the row is not
+ * complete). It draws nothing while the row is not complete, takes no press (a press on it is the
+ * row's), and is hidden from a screen reader, which hears the status after the title.
  */
 export const ItemStatusMark = ({ style }: ItemStatusMarkProps) =>
   use(RowStatus) === "complete" ? (

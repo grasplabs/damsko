@@ -3,7 +3,6 @@
 import { BrandIcon } from "@grasp-os/ui/components/brand-icon";
 import {
   Item,
-  ItemActions,
   ItemContent,
   ItemDescription,
   ItemGrid,
@@ -22,7 +21,7 @@ const tools = [
 ] as const;
 
 // Tiles that turn on and off: each a toggle button (`aria-pressed`), complete while on, its edge in
-// the success colour with a soft glow inside it and a check at its end. The pressed state says it to
+// the success colour with a soft glow inside it and a check at its end, after its words. The pressed state says it to
 // a screen reader, so the row's own word for its status is left out.
 export default function ItemPressed() {
   const [used, setUsed] = useState<readonly string[]>(["Slack"]);
@@ -52,9 +51,7 @@ export default function ItemPressed() {
               <ItemTitle>{tool.name}</ItemTitle>
               <ItemDescription>{tool.fact}</ItemDescription>
             </ItemContent>
-            <ItemActions>
-              <ItemStatusMark />
-            </ItemActions>
+            <ItemStatusMark />
           </Item>
         );
       })}

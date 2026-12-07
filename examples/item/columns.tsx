@@ -43,8 +43,9 @@ const places = [
   { brand: "figma", name: "Figma", where: "United States" },
 ] as const;
 
-// Three tiles a row from a small window up, whatever their room: seven places stand three, three
-// and one. On a phone, as many as fit. Each tile's line is one line, cut at the tile's edge.
+// At most three tiles a row, by the grid's own width: seven places stand three, three and one where
+// three fit at a tile's width, fewer where they don't (in a narrow panel, on a phone). Each tile's
+// line is one line, cut at the tile's edge.
 export default function ItemColumns() {
   return (
     <ItemGrid aria-label="Where your files are" columns={3}>

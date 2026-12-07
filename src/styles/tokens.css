@@ -261,6 +261,14 @@
   --damsko-accent: light-dark(oklch(0.29 0.05 162 / 0.06), oklch(0.96 0.02 150 / 0.08));
   /* A ghost control's fill while pressed. */
   --damsko-accent-active: light-dark(oklch(0.29 0.05 162 / 0.1), oklch(0.96 0.02 150 / 0.14));
+  /* control-hover as one solid colour: under a pointer on a surface with a fill of its own (an outlined row). */
+  --damsko-control-hover-solid: light-dark(var(--damsko-control-hover), color-mix(in srgb, oklch(0.96 0.02 150) 12%, var(--damsko-background)));
+  /* control-active as one solid colour: pressed, on a surface with a fill of its own. */
+  --damsko-control-active-solid: light-dark(var(--damsko-control-active), color-mix(in srgb, oklch(0.96 0.02 150) 16%, var(--damsko-background)));
+  /* accent as one solid colour: under a pointer on a muted surface. */
+  --damsko-accent-solid: light-dark(color-mix(in srgb, oklch(0.29 0.05 162) 6%, var(--damsko-background)), color-mix(in srgb, oklch(0.96 0.02 150) 8%, var(--damsko-background)));
+  /* accent-active as one solid colour: pressed, on a muted surface. */
+  --damsko-accent-active-solid: light-dark(color-mix(in srgb, oklch(0.29 0.05 162) 10%, var(--damsko-background)), color-mix(in srgb, oklch(0.96 0.02 150) 14%, var(--damsko-background)));
   /* A secondary Button's flat fill: a veil of ink with no edge and no lift, so it reads on the page, a card and a soft band alike, a step quieter than an outline Button and a step firmer than a ghost one. */
   --damsko-secondary: var(--damsko-accent-active);
   /* secondary under a pointer: the veil one step deeper. */

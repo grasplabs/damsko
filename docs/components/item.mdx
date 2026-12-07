@@ -248,14 +248,19 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     {
       group: "Colour",
       key: "Link, default or muted",
-      note: "a tint under a pointer, a deeper one pressed, laid over the row's own fill; none on the open one",
-      tokens: ["accent", "accent-active"],
+      note: "under a pointer, pressed: a muted row's as one solid colour; the open one keeps its fill",
+      tokens: [
+        "accent",
+        "accent-active",
+        "accent-solid",
+        "accent-active-solid",
+      ],
     },
     {
       group: "Colour",
       key: "Link, outline",
-      note: "a tint under a pointer, a deeper one pressed, laid over the row's own fill, so nothing behind the row shows through",
-      tokens: ["control-hover", "control-active"],
+      note: "under a pointer, pressed: each tint as one solid colour, so nothing behind the row shows through",
+      tokens: ["control-hover-solid", "control-active-solid"],
     },
     {
       group: "Colour",
@@ -296,7 +301,7 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
   rows={[
     {
       key: "Hover",
-      value: "A link's tint fades in and out, {duration-hover}",
+      value: "A link's fill changes, {duration-hover}",
       note: "pointer only",
       tokens: ["ease"],
     },
@@ -326,7 +331,8 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     },
     {
       key: "Forced colours",
-      value: "An outlined item keeps a 1px line in the text colour.",
+      value:
+        "An outlined, open or complete item keeps a 1px line in the text colour inside it, and the keyboard's 2px ring over it, so its focus stands apart.",
     },
     {
       key: "Layout",

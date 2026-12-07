@@ -634,6 +634,10 @@ test("a complete row has the success edge and a glow inside it, a check, and say
   const list = page.getByRole("list", { name: "Getting started" });
   const rows = list.getByRole("listitem");
   await expect(rows.nth(0)).toContainText("Add your company's name, done");
+  await expect(rows.nth(0).locator("[data-slot=item]")).toHaveAttribute(
+    "data-status",
+    "complete"
+  );
   await expect(rows.nth(2)).not.toContainText(", done");
   const success = await colourOf(page, "success");
   const glow = await colourOf(page, "success-glow");
@@ -725,16 +729,15 @@ test("a complete row's press shows the keyboard's ring, and in forced colours th
   });
 });
 
-test("a pressable row's tint fades in over its own solid fill under the pointer, deepens under a press, and stays off the open one", async ({
+test("a pressable row's fill under the pointer and the press is one solid colour, the press shows under a mouse, and the open row keeps its fill", async ({
   page,
 }) => {
   await openExample(page, "item", "grid", { theme: "dark" });
   const slack = page.getByRole("link", { name: /^Slack/u });
   const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
-  const tint = row.locator("[data-slot=item-tint]");
-  const hover = await colourOf(page, "control-hover");
-  const press = await colourOf(page, "control-active");
-  const fill = async () =>
+  const hover = await colourOf(page, "control-hover-solid");
+  const press = await colourOf(page, "control-active-solid");
+  const solid = async () =>
     await row.evaluate((element) => {
       const canvas = document.createElement("canvas").getContext("2d");
       if (canvas === null) {
@@ -744,25 +747,55 @@ test("a pressable row's tint fades in over its own solid fill under the pointer,
       canvas.fillRect(0, 0, 1, 1);
       return canvas.getImageData(0, 0, 1, 1).data.at(3) === 255;
     });
-  // It fades: its opacity moves over the hover's time, never at once.
-  const fades = await tint.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return (
-      style.transitionProperty.includes("opacity") &&
-      style.transitionDuration !== "0s"
-    );
-  });
-  expect(fades).toBe(true);
   await slack.hover();
-  await expect(tint).toHaveCSS("opacity", "1");
-  await expect(tint).toHaveCSS("background-color", hover);
-  expect(await fill()).toBe(true);
+  await expect(row).toHaveCSS("background-color", hover);
+  expect(await solid()).toBe(true);
   await page.mouse.down();
-  await expect(tint).toHaveCSS("background-color", press);
+  await expect(row).toHaveCSS("background-color", press);
+  expect(await solid()).toBe(true);
   await page.mouse.up();
-  // The open one of a list keeps its selected fill under a pointer: no tint over it.
+  // The open one of a list keeps its selected fill under a pointer.
   await openExample(page, "item", "router");
   const open = page.locator("[data-slot=item]:has([aria-current=page])");
-  await expect(open).toHaveCount(1);
-  await expect(open.locator("[data-slot=item-tint]")).toHaveCount(0);
+  const rest = await open.evaluate(
+    (element) => getComputedStyle(element).backgroundColor
+  );
+  await open.hover();
+  await expect(open).toHaveCSS("background-color", rest);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`a complete row keeps its success edge and glow under the pointer and the press, ${theme}`, async ({
+    page,
+  }) => {
+    await openExample(page, "item", "pressed", { theme });
+    const slack = page.getByRole("button", { name: "Slack", exact: true });
+    const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+    const success = await colourOf(page, "success");
+    const glow = await colourOf(page, "success-glow");
+    const edge = async () =>
+      await row.evaluate((element) => getComputedStyle(element).boxShadow);
+    await slack.hover();
+    expect(await edge()).toContain(success);
+    expect(await edge()).toContain(glow);
+    await page.mouse.down();
+    expect(await edge()).toContain(success);
+    expect(await edge()).toContain(glow);
+    await page.mouse.up();
+  });
+}
+
+test("a press on a row's check is the row's: it turns the row off", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  await expect(slack).toHaveAttribute("aria-pressed", "true");
+  // Where the check is drawn: the row's press covers it, so a press there lands on the row.
+  const mark = await page.locator("[data-slot=item-status-mark]").boundingBox();
+  await page.mouse.click(
+    (mark?.x ?? 0) + (mark?.width ?? 0) / 2,
+    (mark?.y ?? 0) + (mark?.height ?? 0) / 2
+  );
+  await expect(slack).toHaveAttribute("aria-pressed", "false");
 });
