@@ -93,7 +93,15 @@ const watchPointerFocus = (root: Document) => {
   root.documentElement.dataset[flag] = "";
   // Until a key is pressed, focus moved by code (a page's first stop after a navigation, focus
   // given back) counts as a press: the ring is the keyboard's, and nothing has come from it yet.
-  let pointer = true;
+  // A key pressed before the script ran is not heard here: what it focused then shows the
+  // browser's own keyboard focus (`:focus-visible`), so focus moved on from it (to the control
+  // that takes its place as the page wakes) stays the keyboard's.
+  const focused = root.activeElement;
+  let pointer = !(
+    focused instanceof HTMLElement &&
+    focused !== root.body &&
+    focused.matches(":focus-visible")
+  );
   // A press on what already has focus moves no focus, so focusin never hears it: the element is
   // marked here, so a ring the keyboard drew earlier goes with the press. A key brings it back.
   root.addEventListener(

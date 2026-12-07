@@ -6,7 +6,13 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { componentExamples, hasFocusRing, openExample } from "./example.ts";
+import {
+  componentExamples,
+  hasFocusRing,
+  openExample,
+  openExampleAsleep,
+  tab,
+} from "./example.ts";
 
 /**
  * The focused element's name, and whether its drawing changes when it loses focus: the outline,
@@ -119,4 +125,22 @@ test("a click on a button shows no ring, the keyboard's focus does", async ({
   const button = page.getByRole("button", { name: "Save changes" });
   await button.click();
   expect(await hasFocusRing(button)).toBe(false);
+});
+
+test("focus the keyboard gave before the page woke stays the keyboard's when it moves on to the control that takes its place: its ring shows", async ({
+  page,
+  browserName,
+}) => {
+  const wake = await openExampleAsleep(page, "file-upload", "basic");
+  // Until the script runs, the control is the browser's own file input.
+  const control = page.getByRole("button", { name: "Choose files" });
+  await expect(control).toBeAttached();
+  await page.keyboard.press(tab(browserName));
+  await expect(control).toBeFocused();
+  await wake();
+  // The live button took its place, and the focus with it, moved by code: still the keyboard's.
+  await expect(control).toHaveJSProperty("type", "button");
+  await expect(control).toBeFocused();
+  await expect(control).not.toHaveAttribute("data-focus-pointer");
+  await expect(control).not.toHaveCSS("outline-style", "none");
 });
