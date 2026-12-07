@@ -1,0 +1,123 @@
+---
+title: Data table skeleton
+description: A data table while its own code and rows are on their way, standing as the table will.
+---
+
+<Head
+  lead={frontmatter.description}
+  install="pnpm dlx shadcn@4.23.0 add @damsko/data-table-skeleton"
+  use={
+    'import { DataTableSkeleton } from "@grasp-os/ui/components/data-table-skeleton";'
+  }
+/>
+
+## Basic usage
+
+For a page's pending state, before the table's own code is there: the table's head over a page of placeholder rows, with none of the table library under it. Hand it the columns the table shows at first (the table's own, of which it reads `id`, `header`, `align`, `sortable`, `skeleton` and `hideBelow`), the table's `caption`, `defaultSort`, `density`, `height`, `pageSize` and `unit`, and what changes its layout: `selectable` for a checkbox's column, and the table's own `rowActions` for an actions column. Its head, its sort's marks and its rows then stand as the table's while `loading`. Nothing in it can be pressed or reached until the table is there. With column features on (View, ordering, pinning), each of the table's heads also carries a menu the skeleton does not draw.
+
+The table's bar (search, filters, View, export, the selection's actions) is not drawn: it is the page's to place above the skeleton, or the rows move down by its height when the table comes. A column's info mark is not drawn either.
+
+<Stage path="data-table-skeleton/basic" label="Basic usage" />
+
+<Part title="Using it" />
+
+## When to use it
+
+<Intent
+  of="data-table-skeleton"
+  always={[
+    "The table's own columns, order, density, page size and layout switches, so its head and rows stand where the table's will.",
+    "A table whose own code comes later than the page: a route's pending state.",
+  ]}
+  never={[
+    "A table already on the page that waits for its rows: give it `loading`.",
+    "Columns or an order the table will not have.",
+  ]}
+/>
+
+## Specification
+
+<Rows
+  title="Values"
+  rows={[
+    {
+      key: "Head, rows and placeholders",
+      value: "Data table's while `loading`",
+      note: "a page of rows, or 5",
+    },
+    {
+      key: "A checkbox's and actions' room",
+      value: "As the table's, with `selectable` and `rowActions`",
+    },
+    {
+      key: "A sortable column's name",
+      value: "Its sort's mark, as the table draws it",
+      note: "each column in `defaultSort` shows its order, and its place among them when there are more",
+    },
+  ]}
+/>
+<Rows
+  title="Behaviour"
+  rows={[
+    {
+      key: "Pressing",
+      value: "Nothing in it takes a press or focus (`inert`).",
+    },
+  ]}
+/>
+<Rows
+  title="Accessibility"
+  rows={[
+    {
+      key: "The region",
+      value:
+        "A region named as the table (`aria-label`), with a status that says the rows are loading",
+      note: "Data table's own words, `dataTable.loading`",
+    },
+    {
+      key: "What waits",
+      value:
+        "The table under it, `inert`; the status stands outside it, so it is said",
+    },
+  ]}
+/>
+
+## Its rows alone
+
+`DataTableSkeletonRows` is its placeholder rows without the head or the region: a table body's rows, one cell per column, with a checkbox's and an actions cell when asked, and each column held in place where the table holds it (`pinOf`, `selectPin`). Data table draws its rows with it while `loading`.
+
+<Reference>
+
+## API
+
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonProps"
+/>
+Its types are its own, so installing it brings none of the table, and each is
+held to the table's (a change to one that the other does not share does not
+compile): a page hands both the same columns, order, unit and `rowActions`.
+
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonColumn"
+  label="DataTableSkeletonColumn"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonSort"
+  label="DataTableSkeletonSort"
+/>
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonUnit"
+  label="DataTableSkeletonUnit"
+/>
+
+<Props
+  source="src/components/data-table-skeleton.tsx"
+  type="DataTableSkeletonRowsProps"
+  label="DataTableSkeletonRows props"
+/>
+
+</Reference>
