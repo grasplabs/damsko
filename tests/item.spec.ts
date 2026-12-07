@@ -583,3 +583,214 @@ test("a form stands in a row's actions: its choice and its button are their own 
       .filter({ has: page.getByRole("form", { name: "Release to Stable" }) })
   ).toContainText("Version 4.1");
 });
+
+/** How many tiles stand in each row of a grid, read from where each tile's top is. */
+const tilesPerRow = async (grid: Locator): Promise<number[]> =>
+  await grid.evaluate((list) => {
+    const rows = new Map<number, number>();
+    for (const tile of list.querySelectorAll(":scope > li")) {
+      const top = Math.round(tile.getBoundingClientRect().top);
+      rows.set(top, (rows.get(top) ?? 0) + 1);
+    }
+    return [...rows.values()];
+  });
+
+/** A token's colour as this engine writes it, read from a probe. */
+const colourOf = async (page: Page, token: string): Promise<string> =>
+  await page.evaluate((name) => {
+    const probe = document.createElement("div");
+    probe.style.color = `var(--damsko-${name})`;
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, token);
+
+test("a grid with columns stands at most so many tiles a row, by its own width, never narrower than a tile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExample(page, "item", "columns");
+  const grid = page.getByRole("list", { name: "Where your files are" });
+  // Seven places, three a row where three fit: three, three and one.
+  expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 1]);
+  // In a narrow panel on the same wide window: one a row, none narrower than a tile.
+  await grid.evaluate((list) => {
+    list.style.width = "360px";
+  });
+  expect(await tilesPerRow(grid)).toStrictEqual([1, 1, 1, 1, 1, 1, 1]);
+  const widths = await grid.evaluate((list) =>
+    [...list.querySelectorAll(":scope > li")].map((tile) =>
+      Math.round(tile.getBoundingClientRect().width)
+    )
+  );
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(240);
+});
+
+test("a complete row has the success edge and a glow inside it, a check, and says it after its title; the others none", async ({
+  page,
+}) => {
+  await openExample(page, "item", "status");
+  const list = page.getByRole("list", { name: "Getting started" });
+  const rows = list.getByRole("listitem");
+  await expect(rows.nth(0)).toContainText("Add your company's name, done");
+  await expect(rows.nth(0).locator("[data-slot=item]")).toHaveAttribute(
+    "data-status",
+    "complete"
+  );
+  await expect(rows.nth(2)).not.toContainText(", done");
+  const success = await colourOf(page, "success");
+  const glow = await colourOf(page, "success-glow");
+  const looks = await rows.evaluateAll((items) =>
+    items.map((item) => {
+      const row = item.querySelector<HTMLElement>("[data-slot=item]");
+      const shadow = row === null ? "" : getComputedStyle(row).boxShadow;
+      return {
+        shadow,
+        mark: item.querySelector("[data-slot=item-status-mark]") !== null,
+      };
+    })
+  );
+  expect(
+    looks.map(({ shadow, mark }) => ({
+      edge: shadow.includes(success),
+      glow: shadow.includes(glow),
+      // Every layer of a complete row's drawn inside it: nothing reaches onto a neighbour.
+      inside: shadow.includes(success)
+        ? shadow
+            .split(/,(?![^(]*\))/u)
+            .every((layer) => layer.includes("inset"))
+        : null,
+      mark,
+    }))
+  ).toStrictEqual([
+    { edge: true, glow: true, inside: true, mark: true },
+    { edge: true, glow: true, inside: true, mark: true },
+    { edge: false, glow: false, inside: null, mark: false },
+  ]);
+});
+
+test("a row that turns on and off is a toggle button: pressed while complete, its check with it, and named by its title alone", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  const notion = page.getByRole("button", { name: "Notion", exact: true });
+  const marks = page.locator("[data-slot=item-status-mark]");
+  await expect(slack).toHaveAttribute("aria-pressed", "true");
+  await expect(notion).toHaveAttribute("aria-pressed", "false");
+  await expect(marks).toHaveCount(1);
+  await notion.click();
+  await expect(notion).toHaveAttribute("aria-pressed", "true");
+  await expect(marks).toHaveCount(2);
+  await slack.click();
+  await expect(slack).toHaveAttribute("aria-pressed", "false");
+  await expect(marks).toHaveCount(1);
+});
+
+test("a complete row's press shows the keyboard's ring, and in forced colours the ring stands apart from its edge", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+  /** The row's outline and its forced-colours edge, at rest and with the keyboard's focus. */
+  const looks = async (forcedColors: "none" | "active") => {
+    await page.emulateMedia({ forcedColors });
+    const ring = async () =>
+      await row.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const edge = getComputedStyle(element, "::after");
+        // The ring's colour against the edge's: apart, or the same ink.
+        const apart =
+          style.outlineStyle !== "none" && edge.content !== "none"
+            ? style.outlineColor !== edge.borderTopColor
+            : null;
+        return {
+          outline:
+            style.outlineStyle === "none"
+              ? "none"
+              : `${style.outlineStyle} ${style.outlineWidth}`,
+          edge:
+            edge.content === "none"
+              ? "none"
+              : `${edge.borderTopStyle} ${edge.borderTopWidth}`,
+          apart,
+        };
+      });
+    await page.mouse.click(1, 1);
+    const rest = await ring();
+    await slack.focus();
+    // A key, so the focus is the keyboard's.
+    await page.keyboard.press("Shift");
+    return { rest, focused: await ring() };
+  };
+  expect(await looks("none")).toStrictEqual({
+    rest: { outline: "none", edge: "none", apart: null },
+    focused: { outline: "solid 2px", edge: "none", apart: null },
+  });
+  // In forced colours the ring is the system's highlight, apart from the edge's text colour.
+  expect(await looks("active")).toStrictEqual({
+    rest: { outline: "none", edge: "solid 1px", apart: null },
+    focused: { outline: "solid 2px", edge: "solid 1px", apart: true },
+  });
+});
+
+test("a pressable row's fill under the pointer and the press is the kit's hover and press tint, the press shows under a mouse, and the open row keeps its fill", async ({
+  page,
+}) => {
+  await openExample(page, "item", "grid", { theme: "dark" });
+  const slack = page.getByRole("link", { name: /^Slack/u });
+  const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+  const hover = await colourOf(page, "control-hover");
+  const press = await colourOf(page, "control-active");
+  await slack.hover();
+  await expect(row).toHaveCSS("background-color", hover);
+  await page.mouse.down();
+  await expect(row).toHaveCSS("background-color", press);
+  await page.mouse.up();
+  // The open one of a list keeps its selected fill under a pointer.
+  await openExample(page, "item", "router");
+  const open = page.locator("[data-slot=item]:has([aria-current=page])");
+  const rest = await open.evaluate(
+    (element) => getComputedStyle(element).backgroundColor
+  );
+  await open.hover();
+  await expect(open).toHaveCSS("background-color", rest);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  test(`a complete row keeps its success edge and glow under the pointer and the press, ${theme}`, async ({
+    page,
+  }) => {
+    await openExample(page, "item", "pressed", { theme });
+    const slack = page.getByRole("button", { name: "Slack", exact: true });
+    const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+    const success = await colourOf(page, "success");
+    const glow = await colourOf(page, "success-glow");
+    const edge = async () =>
+      await row.evaluate((element) => getComputedStyle(element).boxShadow);
+    await slack.hover();
+    expect(await edge()).toContain(success);
+    expect(await edge()).toContain(glow);
+    await page.mouse.down();
+    expect(await edge()).toContain(success);
+    expect(await edge()).toContain(glow);
+    await page.mouse.up();
+  });
+}
+
+test("a press on a row's check is the row's: it turns the row off", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  await expect(slack).toHaveAttribute("aria-pressed", "true");
+  // Where the check is drawn: the row's press covers it, so a press there lands on the row.
+  const mark = await page.locator("[data-slot=item-status-mark]").boundingBox();
+  await page.mouse.click(
+    (mark?.x ?? 0) + (mark?.width ?? 0) / 2,
+    (mark?.y ?? 0) + (mark?.height ?? 0) / 2
+  );
+  await expect(slack).toHaveAttribute("aria-pressed", "false");
+});

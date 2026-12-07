@@ -48,7 +48,9 @@ import {
 } from "react";
 import type { MouseEventHandler, ReactElement, ReactNode } from "react";
 
-import { ChevronRightIcon, Icon } from "../lib/icons";
+import { useI18n } from "../lib/i18n";
+import { CheckIcon, ChevronRightIcon, Icon } from "../lib/icons";
+import { visuallyHidden } from "../lib/styles";
 import {
   colors,
   duration,
@@ -73,6 +75,9 @@ import { Skeleton } from "./skeleton";
 export type ItemVariant = "default" | "outline" | "muted";
 /** The room round it: `default` for a list someone reads, `sm` dense, `xs` among setting rows. */
 export type ItemSize = "xs" | "sm" | "default";
+
+/** Where the thing an Item stands for is: `complete`, a choice taken or a thing done. */
+export type ItemStatus = "complete";
 
 /** Every prop an Item takes. */
 export interface ItemProps {
@@ -100,6 +105,19 @@ export interface ItemProps {
    * @default false
    */
   active?: boolean;
+  /**
+   * Where the thing it stands for is, in Stepper's words: `complete` for a choice taken or a thing
+   * done. Its edge turns the success colour with a soft glow inside it, and its title is followed
+   * by the I18nProvider's word for it (`item.states.complete`, "done") for a screen reader, unless
+   * the row is a toggle button that is on (`aria-pressed`), whose state says it already. Put an
+   * ItemStatusMark in it for a mark that does not rest on colour.
+   */
+  status?: ItemStatus;
+  /**
+   * For a row that is a button (`onClick`) and turns something on and off: whether it is on, said
+   * as a toggle button's state.
+   */
+  "aria-pressed"?: boolean;
   /** Where the whole row leads: it is one link, with a chevron at its end. */
   href?: string;
   /**
@@ -176,7 +194,20 @@ export interface ItemGridProps {
   "aria-label"?: string;
   /** The id of a heading that names it, in place of `aria-label`. */
   "aria-labelledby"?: string;
+  /**
+   * At most so many tiles a row: so many wherever the grid's own width holds them at the tile's
+   * least width (`item-grid-tile`), fewer where it doesn't ("3": seven places stand three, three
+   * and one). By the grid's width, not the window's, so in a narrow panel the tiles are never
+   * crushed. Left out, as many as fit.
+   */
+  columns?: 2 | 3 | 4;
   /** Layout only: margins, alignment and width. */
+  style?: LayoutStyle;
+}
+
+/** Every prop an ItemStatusMark takes. */
+export interface ItemStatusMarkProps {
+  /** Layout only: margins and alignment. */
   style?: LayoutStyle;
 }
 
@@ -253,7 +284,11 @@ const styles = stylex.create({
   focusBand: {
     outline: {
       default: "none",
-      ":has([data-row-press]:focus-visible)": `${sizes.ringWidth} solid ${colors.ring}`,
+      // In forced colours the system's highlight, as the kit's other rings, apart from the edge.
+      ":has([data-row-press]:focus-visible)": {
+        default: `${sizes.ringWidth} solid ${colors.ring}`,
+        [FORCED]: `${sizes.ringWidth} solid Highlight`,
+      },
     },
     outlineOffset: `calc(-1 * ${sizes.ringWidth})`,
   },
@@ -273,8 +308,6 @@ const styles = stylex.create({
     fontFamily: font.sans,
     textAlign: "start",
     textDecoration: "none",
-    // In forced colours fills and shadows are dropped, so an outline draws an outlined item.
-    outlineOffset: -1,
   },
   default: { gap: space["4"], padding: space["4"] },
   sm: {
@@ -326,45 +359,77 @@ const styles = stylex.create({
   outline: {
     backgroundColor: colors.card,
     boxShadow: sizes.borderStrong,
-    outline: { default: "none", [FORCED]: "1px solid CanvasText" },
+  },
+  // A row with an edge of its own (outlined, the open one, a complete one): in forced colours,
+  // where fills and shadows are dropped, a hairline drawn inside it. Never its outline, which is
+  // the keyboard's ring.
+  edge: {
+    position: { default: null, [FORCED]: "relative" },
+    "::after": {
+      content: { default: "none", [FORCED]: '""' },
+      position: "absolute",
+      inset: 0,
+      borderRadius: "inherit",
+      cornerShape: "inherit",
+      borderWidth: sizes.hairline,
+      borderStyle: "solid",
+      borderColor: "CanvasText",
+      pointerEvents: "none",
+    },
   },
   muted: { backgroundColor: colors.muted },
-  // The open one of a list: the selected fill (a border in forced colours, where fills drop).
+  // The open one of a list: the selected fill (its edge in forced colours, where fills drop).
   active: {
     backgroundColor: colors.accentActive,
-    outlineStyle: { default: "none", [FORCED]: "solid" },
-    outlineWidth: { default: null, [FORCED]: sizes.hairline },
+  },
+  // Complete: the success edge and a soft glow, both inside the row, so neither reaches past it
+  // onto a neighbour or under a part that clips.
+  complete: {
+    boxShadow: `inset 0 0 0 ${sizes.hairline} ${colors.success}, inset 0 0 ${space["3"]} ${colors.successGlow}`,
+  },
+  // The check of a complete row, in the success colour; the text colour in forced colours.
+  statusMark: {
+    display: "inline-flex",
+    flexShrink: 0,
+    pointerEvents: "none",
+    color: { default: colors.success, [FORCED]: "CanvasText" },
   },
   // A row that holds a stretched press: the press's target covers it.
   stretched: { position: "relative" },
   // Out of use: dimmed as a disabled Button is, with no light under a pointer.
   disabled: { opacity: sizes.opacityDisabled, cursor: "not-allowed" },
-  // A row that answers a pointer lights under it, as a ghost button does.
+  // A row that answers a pointer lights under it, as a ghost button does. Its fill changes from
+  // one real colour to another, so it fades by itself, and its edge (a box shadow) stays on top.
   link: {
     cursor: "pointer",
     transitionProperty: "background-color",
     transitionDuration: duration.hover,
     transitionTimingFunction: duration.ease,
   },
+  // The press is written under the hover's media query too, as Button's: a hover inside a media
+  // query outranks a bare :active, and the pressed fill never showed under a mouse.
   linkPlain: {
     backgroundColor: {
       default: "transparent",
       ":hover": { default: null, [HOVER]: colors.accent },
-      ":active": colors.accentActive,
+      ":active": { default: colors.accentActive, [HOVER]: colors.accentActive },
     },
   },
   linkOutline: {
     backgroundColor: {
       default: colors.card,
       ":hover": { default: null, [HOVER]: colors.controlHover },
-      ":active": colors.controlActive,
+      ":active": {
+        default: colors.controlActive,
+        [HOVER]: colors.controlActive,
+      },
     },
   },
   linkMuted: {
     backgroundColor: {
       default: colors.muted,
       ":hover": { default: null, [HOVER]: colors.accent },
-      ":active": colors.accentActive,
+      ":active": { default: colors.accentActive, [HOVER]: colors.accentActive },
     },
   },
   // A row whose actions, header or footer may wrap: on lines of their own, a gap between them.
@@ -704,6 +769,21 @@ const styles = stylex.create({
   },
 });
 
+// At most so many tiles a row, by the grid's own width: a column is never narrower than the grid's
+// width shared out among them (less the gaps between them), so no more fit, nor than the tile's
+// least width, so where that is wider fewer stand, as the grid's own `auto-fill` lays them out.
+const gridColumns = stylex.create({
+  2: {
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(max(${sizes.itemGridTile}, calc((100% - ${space["3"]} * 1) / 2)), 100%), 1fr))`,
+  },
+  3: {
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(max(${sizes.itemGridTile}, calc((100% - ${space["3"]} * 2) / 3)), 100%), 1fr))`,
+  },
+  4: {
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(max(${sizes.itemGridTile}, calc((100% - ${space["3"]} * 3) / 4)), 100%), 1fr))`,
+  },
+});
+
 const waits = stylex.create({
   // A placeholder's box, which its Skeleton fills; the square at the row's size.
   box: { [skeletonVars.size]: "100%", display: "flex", flexShrink: 0 },
@@ -736,12 +816,18 @@ const roomOf = {
 const RowSize = createContext<ItemSize>("default");
 // Whether the row waits for its data: an empty part then draws its placeholder.
 const RowLoading = createContext(false);
+// Where the thing the row stands for is, for its title's words and its ItemStatusMark.
+const RowStatus = createContext<ItemStatus | undefined>(undefined);
+// Whether the row is a toggle button that is on (`aria-pressed`), whose state says its status.
+const RowToggles = createContext(false);
 // In a link or a button row: the press its title carries, stretched over the row, and the id its
 // description takes, so the press is named by the title and described by the description.
 interface Press {
   id: string;
   href?: string;
   onClick?: MouseEventHandler<HTMLElement>;
+  /** A toggle button's state, for a row that is a button. */
+  pressed?: boolean;
   element?: ReactElement<{ children?: ReactNode }>;
   active: boolean;
   disabled: boolean;
@@ -859,7 +945,7 @@ const TitleWords = ({ children }: { children: ReactNode }): ReactNode => {
   if (press === undefined) {
     return children;
   }
-  const { id, href, onClick, element, active, disabled } = press;
+  const { id, href, onClick, pressed, element, active, disabled } = press;
   const own = {
     "data-row-press": "",
     "aria-describedby": `${id}-description`,
@@ -900,6 +986,7 @@ const TitleWords = ({ children }: { children: ReactNode }): ReactNode => {
     <button
       type="button"
       aria-current={active ? "true" : undefined}
+      aria-pressed={pressed}
       {...(disabled ? outOfUse : { onClick })}
       {...own}
     >
@@ -935,6 +1022,10 @@ const nameFirst = (children: ReactNode): ReactNode => {
 /** Its name, in a few words ("Spring launch"). */
 export const ItemTitle = ({ children, style }: ItemTitleProps) => {
   const dense = use(RowSize) === "xs";
+  const status = use(RowStatus);
+  const toggles = use(RowToggles);
+  const { states } = useI18n().item;
+  const words = dense ? nameFirst(children) : children;
   return (
     <span
       data-slot="item-title"
@@ -945,7 +1036,13 @@ export const ItemTitle = ({ children, style }: ItemTitleProps) => {
           <Skeleton />
         </span>
       ) : (
-        <TitleWords>{dense ? nameFirst(children) : children}</TitleWords>
+        <TitleWords>
+          {words}
+          {/* Its status in words, after its name, as Stepper says a step's: the edge is not read. */}
+          {status !== undefined && !toggles && (
+            <span {...stylex.props(visuallyHidden)}>, {states[status]}</span>
+          )}
+        </TitleWords>
       )}
     </span>
   );
@@ -1047,6 +1144,7 @@ const lookOf = (
     variant = "default",
     size = "default",
     active = false,
+    status,
     disabled = false,
     wraps,
     style,
@@ -1058,18 +1156,33 @@ const lookOf = (
     styles.item,
     roomOf[size],
     looks[variant],
+    (variant === "outline" || active || status !== undefined) && styles.edge,
     pressed && [styles.stretched, styles.focusBand],
     pressed && !disabled && [styles.link, linkLooks[variant]],
     pressed && disabled && styles.disabled,
     wraps && styles.wraps,
     active && styles.active,
+    status === "complete" && styles.complete,
     style
   );
 
 /** The parts, with the row's size and whether it waits. */
-const Parts = ({ parts, size = "default", loading = false }: RowShape) => (
+const Parts = ({
+  parts,
+  size = "default",
+  loading = false,
+  status,
+  toggles,
+}: RowShape & {
+  /** Whether the row's pressed state says its status: a toggle button that is on. */
+  toggles: boolean;
+}) => (
   <RowSize value={size}>
-    <RowLoading value={loading}>{parts}</RowLoading>
+    <RowLoading value={loading}>
+      <RowStatus value={status}>
+        <RowToggles value={toggles}>{parts}</RowToggles>
+      </RowStatus>
+    </RowLoading>
   </RowSize>
 );
 
@@ -1082,16 +1195,23 @@ const PressRow = ({
   const {
     href,
     onClick,
+    "aria-pressed": pressed,
     active = false,
     disabled = false,
     showChevron = true,
     loading = false,
+    status,
   } = shape;
   const linked = href !== undefined && href !== "";
+  // Only a row drawn as a button is a toggle: a link's or a router's element takes no aria-pressed.
+  const toggles = pressed !== undefined && !linked && element === undefined;
+  // Its pressed state says the status only while it is on: a toggle that is off still says it.
+  const saysStatus = toggles && pressed;
   const press: Press = {
     id,
     href: linked ? href : undefined,
     onClick,
+    pressed: toggles ? pressed : undefined,
     element,
     active,
     disabled,
@@ -1099,12 +1219,13 @@ const PressRow = ({
   return (
     <div
       data-slot="item"
+      data-status={status}
       aria-busy={loading || undefined}
       {...lookOf(shape, true)}
     >
       {/* oxlint-disable-next-line react/jsx-no-constructed-context-values -- compiled */}
       <TitlePress value={press}>
-        <Parts {...shape} />
+        <Parts {...shape} toggles={saysStatus} />
       </TitlePress>
       {(linked || element !== undefined) && showChevron && <Chevron />}
     </div>
@@ -1123,7 +1244,7 @@ const Row = ({ children, asChild = false, ...props }: ItemProps) => {
     parts,
     wraps: holds(parts, [ItemActions, ItemHeader, ItemFooter]),
   };
-  const { href, onClick, active = false, loading = false } = shape;
+  const { href, onClick, active = false, loading = false, status } = shape;
   if (
     element !== undefined ||
     (href !== undefined && href !== "") ||
@@ -1134,11 +1255,12 @@ const Row = ({ children, asChild = false, ...props }: ItemProps) => {
   return (
     <div
       data-slot="item"
+      data-status={status}
       aria-current={active ? "true" : undefined}
       aria-busy={loading || undefined}
       {...lookOf(shape, false)}
     >
-      <Parts {...shape} />
+      <Parts {...shape} toggles={false} />
     </div>
   );
 };
@@ -1157,6 +1279,24 @@ export const Item = (props: ItemProps) => {
     </li>
   );
 };
+
+/**
+ * The mark of a row whose `status` is `complete`: a check in the success colour, so the row says it
+ * by more than its edge's colour. Put it straight in the Item, after ItemContent, never in
+ * ItemActions (which stand above a pressable row's press, and would stand empty while the row is not
+ * complete). It draws nothing while the row is not complete, takes no press (a press on it is the
+ * row's), and is hidden from a screen reader, which hears the status after the title.
+ */
+export const ItemStatusMark = ({ style }: ItemStatusMarkProps) =>
+  use(RowStatus) === "complete" ? (
+    <span
+      aria-hidden="true"
+      data-slot="item-status-mark"
+      {...stylex.props(styles.statusMark, style)}
+    >
+      <Icon icon={CheckIcon} />
+    </span>
+  ) : null;
 
 /** The page's hairline between two Items. */
 export const ItemSeparator = ({ style }: ItemSeparatorProps) =>
@@ -1218,6 +1358,7 @@ export const ItemGrid = ({
   children,
   "aria-label": label,
   "aria-labelledby": labelledBy,
+  columns,
   style,
 }: ItemGridProps) => (
   <InList value>
@@ -1227,7 +1368,11 @@ export const ItemGrid = ({
       aria-label={label}
       aria-labelledby={labelledBy}
       data-slot="item-grid"
-      {...stylex.props(styles.grid, style)}
+      {...stylex.props(
+        styles.grid,
+        columns !== undefined && gridColumns[columns],
+        style
+      )}
     >
       {children}
     </ul>

@@ -864,8 +864,10 @@
       "ItemFooter",
       "ItemDetail",
       "ItemGrid",
+      "ItemStatusMark",
       "ItemVariant",
       "ItemSize",
+      "ItemStatus",
       "ItemProps",
       "ItemGroupProps",
       "ItemSeparatorProps",
@@ -877,7 +879,8 @@
       "ItemHeaderProps",
       "ItemFooterProps",
       "ItemDetailProps",
-      "ItemGridProps"
+      "ItemGridProps",
+      "ItemStatusMarkProps"
     ],
     "src/components/item.stylex.ts": null
   },
