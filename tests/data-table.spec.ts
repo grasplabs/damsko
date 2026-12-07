@@ -176,6 +176,10 @@ test("Archive is done at once and undone from its toast; Delete asks first and C
   await expect(
     names(table).filter({ hasText: "Supplier list for the spring" })
   ).toHaveCount(0);
+  // Done, the bar has gone with the selection: the head's checkbox takes focus, not the page.
+  await expect(
+    page.getByRole("checkbox", { name: "Choose every report shown" })
+  ).toBeFocused();
 });
 
 test("a row's toggle opens its summary under it and says so", async ({

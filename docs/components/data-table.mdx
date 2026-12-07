@@ -31,6 +31,8 @@ The View menu hides columns (`columnVisibilityFeature`); each column's menu pins
 
 A bulk action's `severity` picks how it is confirmed: Archive (`undoable`) is undone from its toast; Delete (`grave`) asks first; a `moderate` one is held to confirm. A row opens to its summary (`rowExpandingFeature` with `renderDetailPanel`), and `filterable` narrows the rows by one condition. The toasts go to the page's one `<Toaster />` (the shared `toast`), so the page needs one at its root; a host that keeps its own queue passes it as `toaster`, as this example does.
 
+A row with nothing to do (`rowActions` gives none) has no menu at its end; its cell stays. When an action takes away what asked for it, focus goes to the row's own link or checkbox, else the row now in its place or the one before, else the head's checkbox, the table's box while it scrolls, or the table's search; an action that gives focus to something of its own keeps it there. A page that takes rows away later, after a server answers, moves focus itself.
+
 <Stage path="data-table/rows" label="Acting on rows" />
 
 ## A row that opens a page

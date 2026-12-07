@@ -366,7 +366,7 @@ export interface DataTableProps<Row> {
   filterable?: boolean;
   /** What can be done to the selected rows, in a bar that shows while rows are selected. */
   actions?: readonly DataTableAction[];
-  /** What can be done to one row, in a menu at its end. */
+  /** What can be done to one row, in a menu at its end; a row given none has no menu, its cell kept. */
   rowActions?: (row: Row) => readonly DataTableRowAction[];
   /**
    * Each row opens a page: its address. The lead column's words become a real link, the whole row
@@ -2414,13 +2414,18 @@ const DataCell = <Row extends RowData>({
   );
 };
 
-/** Where a row's menu stood as it opened: its button, its row, and the rows round it. */
+/**
+ * Where an action was asked from: what asked (a row's menu button, the bar's actions), the table's
+ * root, and for a row's menu its row and the rows round it as the menu opened.
+ */
 interface Seat {
-  trigger: HTMLElement;
-  row: HTMLTableRowElement;
-  rows: HTMLTableSectionElement;
-  index: number;
+  trigger: Element | null | undefined;
   root: Element | null;
+  row?: {
+    element: HTMLTableRowElement;
+    rows: HTMLTableSectionElement;
+    index: number;
+  };
 }
 
 /** It can take focus now: on the page, not out of use, not inert and drawn. */
@@ -2440,30 +2445,35 @@ const MENU = "[data-row-actions] button";
 const CHECK = "[role=checkbox]";
 
 /**
- * Where focus goes once a row's action has taken its menu away (UI SDK's `finalFocus`, which the
- * menu asks as it closes and, when focus was lost, once more a moment later): nothing while its
- * button is still there, so it goes back to it. Else its own row's target or checkbox; else the
- * row now in its place, then those after it and before it (each its target, its menu or its
- * checkbox); else the head's checkbox while it is in use, the table's box while it scrolls, and
- * the first control in the table's root (its search, View). Never the table itself.
+ * Where focus goes once an action has taken away what asked for it (UI SDK's `finalFocus`, which a
+ * menu or a dialog asks as it closes and, when focus was lost, once more a moment later): nothing
+ * while what asked is still there, so it goes back to it. Else, for a row's menu, its own row's
+ * target or checkbox, then the row now in its place, then those after it and before it (each its
+ * target, its menu or its checkbox); else the head's checkbox while it is in use, the table's box
+ * while it scrolls, and the first control in the table's root (its search, View). Never the table
+ * itself.
  */
-const afterRow = (seat: Seat | null): HTMLElement | undefined => {
-  if (seat === null || seat.trigger.isConnected) {
+const focusAfter = (seat: Seat | null): HTMLElement | undefined => {
+  if (seat === null || seat.trigger?.isConnected === true) {
     return undefined;
   }
-  const { row, rows, index, root } = seat;
-  if (row.isConnected) {
-    const own = controlOf(row, [TARGET, CHECK]);
-    if (own !== undefined) {
-      return own;
-    }
-  }
-  const now = [...rows.rows];
-  const order = [...now.slice(index), ...now.slice(0, index).toReversed()];
-  for (const each of order) {
-    const control = controlOf(each, [TARGET, MENU, CHECK]);
-    if (control !== undefined) {
-      return control;
+  const { row, root } = seat;
+  if (row !== undefined) {
+    const own = row.element.isConnected
+      ? controlOf(row.element, [TARGET, CHECK])
+      : undefined;
+    const now = [...row.rows.rows];
+    const order = [
+      ...now.slice(row.index),
+      ...now.slice(0, row.index).toReversed(),
+    ];
+    const nearest =
+      own ??
+      order
+        .map((each) => controlOf(each, [TARGET, MENU, CHECK]))
+        .find((control) => control !== undefined);
+    if (nearest !== undefined) {
+      return nearest;
     }
   }
   const head = root?.querySelector(`thead ${CHECK}`);
@@ -2485,6 +2495,19 @@ const afterRow = (seat: Seat | null): HTMLElement | undefined => {
       "a[href], button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
     ) ?? none),
   ].find((each) => takes(each) && each.tagName !== "TABLE");
+};
+
+/**
+ * After an action from the bar, which leaves with the selection: one tick later, as UI SDK's own
+ * popups check, and only when focus was lost with it, focus goes where a menu's would.
+ */
+const keepFocus = (root: Element | null) => {
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (active === null || active === document.body || !active.isConnected) {
+      focusAfter({ trigger: null, root })?.focus({ preventScroll: true });
+    }
+  }, 0);
 };
 
 /** A row's actions menu. */
@@ -2515,10 +2538,8 @@ const RowMenu = ({
           ) {
             seat.current = {
               trigger,
-              row,
-              rows,
-              index: row.sectionRowIndex,
               root: row.closest("[data-slot=data-table]"),
+              row: { element: row, rows, index: row.sectionRowIndex },
             };
           }
         }}
@@ -2532,7 +2553,7 @@ const RowMenu = ({
         </span>
         <DropdownMenuContent
           align="end"
-          finalFocus={() => afterRow(seat.current)}
+          finalFocus={() => focusAfter(seat.current)}
         >
           {actions.map((action) => (
             <DropdownMenuItem
@@ -2851,10 +2872,13 @@ const Confirm = <Row extends RowData>({
   ctx: { model, words, unit },
   asking,
   onAnswer,
+  finalFocus,
 }: {
   ctx: Ctx<Row>;
   asking: DataTableAction | null;
   onAnswer: (yes: boolean) => void;
+  /** Where focus goes once a yes has taken the bar away. */
+  finalFocus: () => HTMLElement | undefined;
 }) => {
   const count = model.own.selected.length;
   const question =
@@ -2871,7 +2895,7 @@ const Confirm = <Row extends RowData>({
       }}
     >
       {asking !== null && (
-        <AlertDialogContent>
+        <AlertDialogContent finalFocus={finalFocus}>
           <AlertDialogTitle>
             {question?.title ??
               words.confirm(
@@ -2997,7 +3021,10 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
             <Bar
               ctx={ctx}
               fields={fields}
-              onAct={handleAct}
+              onAct={(action) => {
+                handleAct(action);
+                keepFocus(holder.current);
+              }}
               onAsk={setAsking}
               onExport={handleExport}
             />
@@ -3050,9 +3077,26 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
           <Confirm
             ctx={ctx}
             asking={asking}
+            // Kept, the bar is still there: back to the button that asked, which a press does not
+            // focus in every browser. Done, the bar has gone: where a row's menu would give it.
+            finalFocus={() => {
+              const root = holder.current;
+              const named = words.withChosen(unit.other);
+              const bar = [
+                ...(root?.querySelectorAll("fieldset") ?? none),
+              ].find((each) => each.getAttribute("aria-label") === named);
+              return bar === undefined
+                ? focusAfter({ trigger: undefined, root })
+                : [...bar.querySelectorAll("button")].find(
+                    (each) => each.textContent.trim() === asking?.label
+                  );
+            }}
             onAnswer={(yes) => {
               if (yes && asking !== null) {
+                // A bar's action as any other; the dialog's own check after it is skipped when
+                // the action's toast opens.
                 handleAct(asking);
+                keepFocus(holder.current);
               }
               setAsking(null);
             }}

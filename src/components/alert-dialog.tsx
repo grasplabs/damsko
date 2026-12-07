@@ -170,10 +170,17 @@ const styles = stylex.create({
 /** Every prop an AlertDialogContent takes: these, and the rest of UI SDK's AlertDialogContent. */
 export interface AlertDialogContentProps extends Omit<
   ContentPrimitiveProps,
-  "children" | "className" | "style" | "render"
+  "children" | "className" | "style" | "render" | "finalFocus"
 > {
   /** The header, then the footer. */
   children: ReactNode;
+  /**
+   * Where focus goes as it closes: back to its trigger, or to what opened it by `open`, by default.
+   * An element, a selector or a function that gives one (nothing for the default), when its answer
+   * takes that away; `"none"` when the answer moves focus itself.
+   * @default "trigger"
+   */
+  finalFocus?: ContentPrimitiveProps["finalFocus"];
   /** Layout only. */
   style?: LayoutStyle;
 }
@@ -189,6 +196,7 @@ const FIRST_ANSWER = '[data-slot="alert-dialog-footer"] button';
  */
 export const AlertDialogContent = ({
   children,
+  finalFocus,
   style,
   ...rest
 }: AlertDialogContentProps) => {
@@ -208,6 +216,7 @@ export const AlertDialogContent = ({
       />
       <ContentPrimitive
         initialFocus={safe}
+        finalFocus={finalFocus}
         {...mergeProps(rest, { ref: hold })}
         {...stylex.props(
           panelMarker,

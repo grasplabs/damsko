@@ -255,6 +255,32 @@ test("when its yes removes the button that opened it, focus goes to a neighbour,
     .toBe("Delete Supplier list");
 });
 
+test("finalFocus gives focus where the page says once the answer took the trigger away, and kept, back to the trigger", async ({
+  page,
+}) => {
+  await openExample(page, "alert-dialog", "final-focus");
+  const dialog = page.getByRole("alertdialog");
+  const ask = async () => {
+    await page.getByRole("button", { name: "Delete draft" }).focus();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeVisible();
+  };
+  await ask();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Delete draft" })
+  ).toBeFocused();
+  await ask();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Delete draft" })).toHaveCount(
+    0
+  );
+  await expect(page.getByRole("button", { name: "New draft" })).toBeFocused();
+});
+
 // The agent fixture: the page's one bridge (window.damskoAgent, site/behaviour/agent.ts).
 const act = async (
   page: Page,
