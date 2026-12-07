@@ -119,27 +119,45 @@ export const openExampleAsleep = async (
   };
 };
 
+/** Each page's one listener for its file pickers, and who waits for the next one. */
+const pickers = new WeakMap<
+  Page,
+  { next: ((picker: FileChooser) => void) | undefined }
+>();
+
 /**
  * The file picker that `open` opens (a press, a key), caught so its files can be set.
  *
- * Listening for the picker is what tells the browser to hand it over, and Playwright sends that
- * word without waiting for the answer. A key goes to the page by another road and can overtake
- * it on a busy machine: the picker then opens for nobody, is cancelled at once, and the wait
- * never ends. So the page is asked something first, on the road the word took: its answer comes
- * only after the word has arrived.
+ * The page keeps one listener for its pickers, set up the first time and kept: Playwright's
+ * Firefox loses a picker between one-shot waits, so a second picker in the same page went unseen
+ * (4 in 20 runs) where a listener that stays sees every one. Listening is also what tells the
+ * browser to hand a picker over, and Playwright sends that word without waiting for the answer. A
+ * key goes to the page by another road and can overtake it on a busy machine: the picker then opens
+ * for nobody, is cancelled at once, and the wait never ends. So the page is asked something first,
+ * on the road the word took: its answer comes only after the word has arrived.
  */
 export const pickerFrom = async (
   page: Page,
   open: () => Promise<void>
 ): Promise<FileChooser> => {
-  const [picker] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    (async () => {
-      await page.evaluate(() => document.readyState);
-      await open();
-    })(),
-  ]);
-  return picker;
+  let waiting = pickers.get(page);
+  if (waiting === undefined) {
+    const fresh: { next: ((picker: FileChooser) => void) | undefined } = {
+      next: undefined,
+    };
+    page.on("filechooser", (picker) => {
+      const { next } = fresh;
+      fresh.next = undefined;
+      next?.(picker);
+    });
+    pickers.set(page, fresh);
+    waiting = fresh;
+  }
+  const chosen = Promise.withResolvers<FileChooser>();
+  waiting.next = chosen.resolve;
+  await page.evaluate(() => document.readyState);
+  await open();
+  return await chosen.promise;
 };
 
 declare global {
