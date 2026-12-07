@@ -164,35 +164,106 @@ test("CommandDialog opens from its button, a command run closes it, and focus go
   await expect(button).toBeFocused();
 });
 
-test("a large CommandDialog stands wider on the window's middle, and its list keeps one height as results change", async ({
+test("a picker-sized CommandDialog (lg) runs a command, wider and on the window's middle", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await openExample(page, "command", "large");
-  await page.getByRole("button", { name: "Choose a country" }).click();
-  const dialog = page.getByRole("dialog", { name: "Choose a country" });
+  await openExample(page, "command", "picker");
+  await page.getByRole("button", { name: "Find an action" }).click();
+  const dialog = page.getByRole("dialog", { name: "Find an action" });
   await expect(dialog).toBeVisible();
-  const list = dialog.getByRole("listbox");
-  const box = async () => await dialog.boundingBox();
-  const listHeight = async () =>
-    await list.evaluate((node) => node.getBoundingClientRect().height);
-  const open = await box();
-  const before = await listHeight();
-  await page.keyboard.type("land");
-  await expect(dialog.getByRole("option")).toHaveCount(5);
-  const after = await listHeight();
+  const box = await dialog.boundingBox();
+  await page.keyboard.type("rename");
   await page.keyboard.press("Enter");
   await expect(dialog).toBeHidden();
+  await expect(page.getByText("Ran: Rename the file.")).toBeVisible();
 
-  const middle = (open?.y ?? 0) + (open?.height ?? 0) / 2;
   expect({
-    // 40rem wide.
-    width: Math.round(open?.width ?? 0),
+    // command-width-lg, 40rem.
+    width: Math.round(box?.width ?? 0),
     // Its middle is the window's.
-    middle: Math.abs(middle - 400) <= 2,
-    held: Math.abs(after - before) <= 0.5,
-  }).toStrictEqual({ width: 640, middle: true, held: true });
-  await expect(page.getByText("Chosen: Finland.")).toBeVisible();
+    middle: Math.abs((box?.y ?? 0) + (box?.height ?? 0) / 2 - 400) <= 1,
+  }).toStrictEqual({ width: 640, middle: true });
+});
+
+/** Where the palette and its search field stand, rounded to the pixel. */
+const placeOf = async (page: Page) => {
+  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const field = dialog.getByRole("combobox");
+  const [panel, search] = await Promise.all([
+    dialog.boundingBox(),
+    field.boundingBox(),
+  ]);
+  return {
+    y: Math.round(panel?.y ?? 0),
+    height: Math.round(panel?.height ?? 0),
+    field: Math.round(search?.y ?? 0),
+  };
+};
+
+test("a picker-sized CommandDialog (lg) holds still, its search field too, for many, few, one and no results, and while it loads", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExample(page, "command", "script");
+  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const results = dialog.getByRole("option");
+  await expect(results).toHaveCount(22);
+  const many = await placeOf(page);
+  await page.keyboard.type("Action 2");
+  await expect(results).toHaveCount(5);
+  const few = await placeOf(page);
+  await page.keyboard.type("2");
+  await expect(results).toHaveCount(1);
+  const one = await placeOf(page);
+  await page.keyboard.type("zz");
+  await expect(results).toHaveCount(0);
+  await expect(dialog.getByText("No results")).toBeVisible();
+  const none = await placeOf(page);
+  await page.evaluate(() => {
+    window.commandScript?.loading(true);
+  });
+  await expect(dialog.getByText("Searching")).toBeVisible();
+  const loading = await placeOf(page);
+
+  expect([few, one, none, loading]).toStrictEqual([many, many, many, many]);
+});
+
+test("a picker-sized CommandDialog (lg) is a sheet on a phone, along the bottom and as high as it holds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openExample(page, "command", "script");
+  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  const results = dialog.getByRole("option");
+  await expect(results).toHaveCount(22);
+  const all = await dialog.boundingBox();
+  await page.keyboard.type("Action 22");
+  await expect(results).toHaveCount(1);
+  const one = await dialog.boundingBox();
+
+  expect({
+    width: Math.round(all?.width ?? 0),
+    bottom: Math.round((all?.y ?? 0) + (all?.height ?? 0)),
+    // As high as it holds: one result, a shorter sheet.
+    shorter: (one?.height ?? 0) < (all?.height ?? 0),
+  }).toStrictEqual({ width: 390, bottom: 844, shorter: true });
+});
+
+test("a picker-sized CommandDialog (lg) in a short window still shows its search and a row of results", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 180 });
+  await openExample(page, "command", "script");
+  const dialog = page.getByRole("dialog", { name: "Find an action" });
+  await expect(dialog.getByRole("combobox")).toBeInViewport();
+  await expect(dialog.getByRole("option").first()).toBeInViewport();
+  const box = await dialog.boundingBox();
+  // Within the window, a gutter clear of each edge.
+  expect({
+    top: Math.round(box?.y ?? 0),
+    bottom: Math.round((box?.y ?? 0) + (box?.height ?? 0)),
+  }).toStrictEqual({ top: 24, bottom: 156 });
 });
 
 test("CommandDialog opens on its shortcut from anywhere on the page, and Escape gives focus back", async ({

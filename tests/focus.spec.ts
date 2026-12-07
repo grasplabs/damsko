@@ -75,6 +75,7 @@ const noMark = new Set([
   "Search actions",
   "Search the workspace",
   "Find a person",
+  "Find an action",
 ]);
 
 const byComponent = Map.groupBy(
