@@ -288,9 +288,9 @@ declare global {
   }
 }
 
-// One picker a test: Firefox may not open a second one in the same page (main's "one file at a
-// time" shows it too), and each press is its own behaviour.
-test("a press anywhere on the dropzone opens the picker, once", async ({
+// A person chooses files twice in a page: once by a press on the dropzone, once by its words. Each
+// press opens the picker once, the words never a second time through the zone round them.
+test("a press anywhere on the dropzone opens the picker, and then a press on Choose files, each once", async ({
   page,
 }) => {
   await openExample(page, "file-upload", "basic");
@@ -298,27 +298,26 @@ test("a press anywhere on the dropzone opens the picker, once", async ({
   const zone = page.locator("[data-slot=file-input-dropzone]");
   // Its icon, above the line: no control of its own there.
   const box = await zone.boundingBox();
-  const chooser = await pickerFrom(page, async () => {
+  const first = await pickerFrom(page, async () => {
     await page.mouse.click(
       (box?.x ?? 0) + (box?.width ?? 0) / 2,
       (box?.y ?? 0) + 24
     );
   });
-  expect(chooser.isMultiple()).toBe(true);
+  expect(first.isMultiple()).toBe(true);
   expect(await opens()).toBe(1);
-  await chooser.setFiles([]);
-});
-
-test("a press on Choose files opens the picker once, not again through the dropzone round it", async ({
-  page,
-}) => {
-  await openExample(page, "file-upload", "basic");
-  const opens = await countPickerOpens(page);
-  const chooser = await pickerFrom(page, async () => {
+  await first.setFiles([file("notes.pdf", "application/pdf", 2000)]);
+  await expect(
+    page.getByRole("list", { name: "Files" }).getByText("notes.pdf")
+  ).toBeVisible();
+  const second = await pickerFrom(page, async () => {
     await page.getByRole("button", { name: "Choose files" }).click();
   });
-  expect(await opens()).toBe(1);
-  await chooser.setFiles([]);
+  expect(await opens()).toBe(2);
+  await second.setFiles([file("plan.png", "image/png", 2000)]);
+  await expect(
+    page.getByRole("list", { name: "Files" }).getByText("plan.png")
+  ).toBeVisible();
 });
 
 test("Choose files in the dropzone is underlined words in its line, not a button's box", async ({
@@ -348,49 +347,80 @@ test("Choose files in the dropzone is underlined words in its line, not a button
   });
 });
 
-test("under the pointer the dropzone's tint fades in and its edge deepens, its ground solid under them", async ({
+/** The dropzone's fill and edge, and the colours and edges they should be, read as the page draws them. */
+const zoneLook = async (page: Page) =>
+  await page.locator("[data-slot=file-input-dropzone]").evaluate((zone) => {
+    const probe = document.createElement("div");
+    zone.append(probe);
+    const read = (fill: string, edge: string) => {
+      probe.style.backgroundColor = fill;
+      probe.style.boxShadow = edge;
+      const style = getComputedStyle(probe);
+      return `${style.backgroundColor} | ${style.boxShadow}`;
+    };
+    const looks = {
+      rest: read("var(--damsko-muted)", "var(--damsko-border-strong)"),
+      // Under a pointer only its edge deepens: its fill stays, and so does its words' contrast.
+      hover: read(
+        "var(--damsko-muted)",
+        "0 0 0 1px var(--damsko-input-border-hover)"
+      ),
+      dragging: read(
+        "var(--damsko-accent-active)",
+        "0 0 0 1px var(--damsko-input-border-hover)"
+      ),
+      // Files it will not take are still files over it: the drag's fill, a red edge.
+      reject: read(
+        "var(--damsko-accent-active)",
+        "var(--damsko-shadow-sm-destructive)"
+      ),
+    };
+    probe.remove();
+    const style = getComputedStyle(zone);
+    const now = `${style.backgroundColor} | ${style.boxShadow}`;
+    return Object.entries(looks).find(([, look]) => look === now)?.[0] ?? now;
+  });
+
+/** Files held over the dropzone, as a drag from the desktop brings them. */
+const dragOver = async (page: Page, type: string) => {
+  await page
+    .locator("[data-slot=file-input-dropzone]")
+    .evaluate((zone, kind) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["x"], "held", { type: kind }));
+      for (const name of ["dragenter", "dragover"]) {
+        zone.dispatchEvent(
+          new DragEvent(name, {
+            dataTransfer: data,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      }
+    }, type);
+};
+
+test("under a fine pointer the dropzone's edge deepens; files over it deepen its fill and edge, one it will not take turns the edge red, hovered or not", async ({
   page,
 }) => {
   await openExample(page, "file-upload", "basic");
   const zone = page.locator("[data-slot=file-input-dropzone]");
-  const tint = zone.locator("[data-slot=file-upload-tint]");
-  const solid = async () =>
-    await zone.evaluate((element) => {
-      // Drawn on a canvas, the colour's alpha is read the same way in every engine.
-      const canvas = document.createElement("canvas").getContext("2d");
-      if (canvas === null) {
-        return false;
-      }
-      canvas.fillStyle = getComputedStyle(element).backgroundColor;
-      canvas.fillRect(0, 0, 1, 1);
-      return canvas.getImageData(0, 0, 1, 1).data.at(3) === 255;
-    });
-  // It fades: its opacity moves over the hover's time, never at once (with reduced motion, at
-  // once).
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  const fades = await tint.evaluate((element) => {
-    const style = getComputedStyle(element);
-    return (
-      style.transitionProperty.includes("opacity") &&
-      style.transitionDuration !== "0s"
-    );
-  });
-  expect(fades).toBe(true);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  const edge = await zone.evaluate(
-    (element) => getComputedStyle(element).boxShadow
-  );
-  await expect(tint).toHaveCSS("opacity", "0");
-  expect(await solid()).toBe(true);
+  await expect.poll(async () => await zoneLook(page)).toBe("rest");
   await zone.hover({ position: { x: 16, y: 16 } });
-  await expect(tint).toHaveCSS("opacity", "1");
-  expect(await solid()).toBe(true);
-  await expect
-    .poll(
-      async () =>
-        await zone.evaluate((element) => getComputedStyle(element).boxShadow)
-    )
-    .not.toBe(edge);
+  await expect.poll(async () => await zoneLook(page)).toBe("hover");
+  await dragOver(page, "application/pdf");
+  await expect.poll(async () => await zoneLook(page)).toBe("dragging");
+  await openExample(page, "file-upload", "basic");
+  await dragOver(page, "text/plain");
+  await expect.poll(async () => await zoneLook(page)).toBe("reject");
+  await page
+    .locator("[data-slot=file-input-dropzone]")
+    .hover({ position: { x: 16, y: 16 } });
+  await expect.poll(async () => await zoneLook(page)).toBe("reject");
+  await openExample(page, "file-upload", "basic");
+  await page.mouse.move(1, 1);
+  await dragOver(page, "application/pdf");
+  await expect.poll(async () => await zoneLook(page)).toBe("dragging");
 });
 
 test("made taller, the dropzone keeps its icon and line together in its middle", async ({
@@ -417,4 +447,65 @@ test("made taller, the dropzone keeps its icon and line together in its middle",
   // a line's own leading under its last words leaves (stretched apart, they were 22px off).
   expect(room.height).toBeGreaterThanOrEqual(191.5);
   expect(Math.abs(room.above - room.below)).toBeLessThanOrEqual(3);
+});
+
+for (const way of ["By its field", "By its fieldset"]) {
+  test(`out of use (${way.toLowerCase()}) the dropzone answers no pointer and its words look and act out of use`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "disabled-script");
+    const opens = await countPickerOpens(page);
+    // The first upload is out of use by its Field, the second by its fieldset.
+    const upload = page
+      .locator("[data-slot=file-upload]")
+      .nth(way === "By its field" ? 0 : 1);
+    const zone = upload.locator("[data-slot=file-input-dropzone]");
+    const words = upload.getByRole("button", { name: "Choose files" });
+    const rest = await zone.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return `${style.backgroundColor} | ${style.boxShadow}`;
+    });
+    await zone.hover({ position: { x: 16, y: 16 } });
+    await page.mouse.down();
+    await page.mouse.up();
+    const look = await zone.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        fill: `${style.backgroundColor} | ${style.boxShadow}`,
+        cursor: style.cursor,
+      };
+    });
+    expect(look).toStrictEqual({ fill: rest, cursor: "not-allowed" });
+    expect(await opens()).toBe(0);
+    await expect(words).toBeDisabled();
+    const wordsLook = await words.evaluate((button) => {
+      const probe = document.createElement("div");
+      probe.style.opacity = "var(--damsko-opacity-disabled)";
+      button.append(probe);
+      const dim = getComputedStyle(probe).opacity;
+      probe.remove();
+      const style = getComputedStyle(button);
+      return { cursor: style.cursor, dimmed: style.opacity === dim };
+    });
+    expect(wordsLook).toStrictEqual({ cursor: "not-allowed", dimmed: true });
+  });
+}
+
+test("in forced colours Choose files keeps the system's link colour under its words, under the pointer too", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openExample(page, "file-upload", "basic");
+  const words = page.getByRole("button", { name: "Choose files" });
+  const linkText = await words.evaluate((button) => {
+    const probe = document.createElement("span");
+    probe.style.color = "LinkText";
+    button.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(words).toHaveCSS("text-decoration-color", linkText);
+  await words.hover();
+  await expect(words).toHaveCSS("text-decoration-color", linkText);
 });

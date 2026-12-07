@@ -15,7 +15,7 @@ Given `onUpload`, each file is sent as it arrives and shows how far it is; a fai
 
 <Stage path="file-upload/basic" label="Basic usage" />
 
-The dropzone is the place to act: a press anywhere on it opens the picker, and under the pointer its tint and edge deepen, its ground staying solid under them. In its line, Choose files is underlined words, as a link in a sentence; the button form (`variant="button"`) keeps a button.
+The dropzone is the place to act: a press anywhere on it opens the picker, and under the pointer its edge deepens; its fill deepens while files are over it. In its line, Choose files is underlined words, as a link in a sentence; the button form (`variant="button"`) keeps a button.
 
 ## A taller dropzone
 
@@ -63,8 +63,7 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
     {
       group: "Dropzone",
       key: "Fill",
-      value:
-        "A solid ground; a tint laid over it, as a layer of its own, under the pointer and deeper while files are over it",
+      value: "Its ground; the press's fill while files are over it",
       tokens: ["muted", "accent", "accent-active"],
     },
     {
@@ -91,7 +90,7 @@ Without `onUpload` the files go with the form. Without `multiple`, a new file ta
     {
       key: "Hover",
       value:
-        "The dropzone's tint fades in and out and its edge deepens, {duration-hover}",
+        "The dropzone's edge deepens under the pointer, and its fill and edge while files are over it, {duration-hover}",
       note: "pointer only",
       tokens: ["ease"],
     },

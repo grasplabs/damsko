@@ -58,7 +58,6 @@ import { iconVars, motionVars } from "../lib/vars.stylex";
 import { Button } from "./button";
 import { useFieldControl } from "./field";
 import { useHandover } from "./file-upload-handover";
-import { zoneMarker } from "./file-upload.stylex";
 import { Progress } from "./progress";
 import { Spinner } from "./spinner";
 
@@ -166,32 +165,37 @@ const typesOf = (accept: FileUploadProps["accept"]): readonly string[] =>
 
 const FORCED = media.forcedColors;
 const HOVER = media.hover;
+// What answers a press itself inside the dropzone: a press there never opens the picker too.
+const OWN_PRESS =
+  "button, a, input, label, select, textarea, [role=button], [role=link], [contenteditable]";
 
-// The dropzone's tint: over its solid ground and under its words, fading in under a pointer and
-// deeper while files are over it.
-const zoneTint = stylex.create({
-  tint: {
-    position: "absolute",
-    inset: 0,
-    zIndex: -1,
-    borderRadius: "inherit",
-    cornerShape: "inherit",
-    pointerEvents: "none",
-    backgroundColor: {
-      default: colors.accent,
-      [stylex.when.ancestor(":is([data-dragging])", zoneMarker)]:
-        colors.accentActive,
-    },
-    opacity: {
-      default: 0,
-      [stylex.when.ancestor(":hover", zoneMarker)]: { default: 0, [HOVER]: 1 },
-      [stylex.when.ancestor(":is([data-dragging])", zoneMarker)]: 1,
-    },
-    transitionProperty: "opacity, background-color",
-    transitionDuration: motionVars.hover,
-    transitionTimingFunction: duration.ease,
-  },
-});
+/** Out of use by its own word, or else its Field's, as ImageUpload is. */
+const outOfUse = (
+  own: boolean | undefined,
+  field: { disabled?: boolean } | null | undefined
+) => own ?? field?.disabled;
+
+/**
+ * A press on the dropzone opens the picker, when it may (the upload in use, its script running):
+ * not a press on something of the zone's own, one a part inside already took, or one in a disabled
+ * fieldset.
+ */
+const openFromZone = (
+  event: MouseEvent<HTMLElement>,
+  { off, mounted }: { off: boolean | undefined; mounted: boolean },
+  files: { open: () => unknown }
+) => {
+  if (
+    off !== true &&
+    mounted &&
+    !event.defaultPrevented &&
+    event.target instanceof Element &&
+    event.target.closest(OWN_PRESS) === null &&
+    event.currentTarget.closest("fieldset:disabled") === null
+  ) {
+    files.open();
+  }
+};
 
 const styles = stylex.create({
   root: {
@@ -223,33 +227,45 @@ const styles = stylex.create({
     paddingInline: space[4],
     borderRadius: radius.xl,
     cornerShape: radius.shape,
-    // The whole zone opens the picker: under a pointer it answers as anything pressable does.
-    cursor: { default: "pointer", ":is([data-disabled])": "not-allowed" },
-    // Always solid: the hover and drag tints are see-through, so they lie over the muted ground as
-    // a layer of their own (the zone's tint), and nothing behind the page ever shows through it.
-    backgroundColor: colors.muted,
-    isolation: "isolate",
+    // The whole zone opens the picker: under a pointer it answers as anything pressable does, its
+    // edge a step deeper. Its fill stays main's: a deeper fill of the kit's tokens would lower its
+    // words' contrast under 4.5:1 (subtle words in pine). Files over it deepen its fill and edge as
+    // before, and one it will not take turns the edge red. The hover is left out while files are
+    // over it, and the drag states are written under the hover's media query too, as Button's press
+    // is, so a hover never outranks them. Out of use (its own `disabled`, its Field's, or a disabled
+    // fieldset round it) it answers nothing.
+    cursor: {
+      default: "pointer",
+      ":is([data-disabled], fieldset:disabled *)": "not-allowed",
+    },
+    backgroundColor: {
+      default: colors.muted,
+      ":is([data-dragging])": {
+        default: colors.accentActive,
+        [HOVER]: colors.accentActive,
+      },
+    },
     boxShadow: {
       default: size.borderStrong,
-      [media.hover]: {
-        default: size.borderStrong,
-        ":hover:not([data-disabled])": `inset 0 0 0 1px ${colors.inputBorderHover}`,
+      ":hover:not([data-disabled], [data-dragging], [data-drag-reject], fieldset:disabled *)":
+        {
+          default: null,
+          [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
+        },
+      ":is([data-dragging])": {
+        default: `0 0 0 1px ${colors.inputBorderHover}`,
+        [HOVER]: `0 0 0 1px ${colors.inputBorderHover}`,
       },
-      ":is([data-dragging])": `inset 0 0 0 1px ${colors.inputBorderHover}`,
-      ":is([data-drag-reject])": shadow.smDestructive,
-    },
-    outline: {
-      default: "none",
-      [FORCED]: {
-        default: "1px solid CanvasText",
-        ":is([data-dragging])": "2px solid Highlight",
+      ":is([data-drag-reject])": {
+        default: shadow.smDestructive,
+        [HOVER]: shadow.smDestructive,
       },
     },
     textAlign: "center",
     color: colors.mutedForeground,
     fontSize: font.textSm,
     lineHeight: font.textSmLine,
-    transitionProperty: "box-shadow",
+    transitionProperty: "background-color, box-shadow",
     transitionDuration: motionVars.hover,
     transitionTimingFunction: duration.ease,
   },
@@ -302,16 +318,19 @@ const styles = stylex.create({
     textUnderlineOffset: size.linkUnderlineOffset,
     textDecorationColor: {
       default: colors.linkUnderline,
-      [media.hover]: {
-        default: colors.linkUnderline,
-        ":hover": "currentColor",
+      ":hover:not(:disabled)": {
+        default: null,
+        [HOVER]: "currentColor",
+        [FORCED]: "LinkText",
       },
-      [media.forcedColors]: "LinkText",
+      [FORCED]: "LinkText",
     },
     transitionProperty: "text-decoration-color",
     transitionDuration: motionVars.hover,
     transitionTimingFunction: duration.ease,
-    cursor: "pointer",
+    // Out of use: dimmed as a disabled Button is, with no light under a pointer.
+    cursor: { default: "pointer", ":disabled": "not-allowed" },
+    opacity: { default: null, ":disabled": size.opacityDisabled },
   },
   description: {
     margin: 0,
@@ -494,16 +513,6 @@ const Native = ({
     {...stylex.props(styles.native)}
   />
 );
-
-/** The dropzone's tint, over its ground and under its words; none while it is out of use. */
-const ZoneTint = ({ disabled = false }: { disabled?: boolean }) =>
-  disabled ? null : (
-    <span
-      aria-hidden="true"
-      data-slot="file-upload-tint"
-      {...stylex.props(zoneTint.tint)}
-    />
-  );
 
 /** What opens the picker, a button beside the list or underlined words in the dropzone's line: unseen to the keys and a screen reader until the script runs. */
 const Trigger = ({
@@ -752,6 +761,7 @@ export const FileUpload = ({
   // The name it is sent under: its own, or its Field's.
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
+  const off = outOfUse(disabled, field);
 
   useEffect(() => {
     // Files chosen before the script ran move over to the live field.
@@ -800,7 +810,7 @@ export const FileUpload = ({
       accept={accept}
       multiple={multiple}
       required={required}
-      disabled={disabled}
+      disabled={off}
       label={words.select}
     />
   );
@@ -850,7 +860,7 @@ export const FileUpload = ({
         // the browser's own input carries the name.
         name={onUpload || !mounted ? undefined : sentAs}
         required={required}
-        disabled={disabled}
+        disabled={off}
         value={value}
         controller={files}
         onValueChange={change}
@@ -881,22 +891,15 @@ export const FileUpload = ({
           </span>
         ) : (
           <FileInputDropzone
-            className={className(zoneMarker, styles.zone)}
+            className={className(styles.zone)}
             // A press anywhere on the zone opens the picker, as its words do; a press on
-            // something of its own (Choose files, a link) does only that.
+            // something of its own (Choose files, a link, a field) does only that, and so does one
+            // a part inside already took.
             onClick={(event: MouseEvent<HTMLElement>) => {
-              if (
-                disabled !== true &&
-                mounted &&
-                event.target instanceof Element &&
-                event.target.closest("button, a, input, label") === null
-              ) {
-                files.open();
-              }
+              openFromZone(event, { off, mounted }, files);
             }}
           >
             {fallback}
-            <ZoneTint disabled={disabled} />
             <span aria-hidden="true" {...stylex.props(styles.zoneIcon)}>
               <Icon icon={UploadIcon} />
             </span>
