@@ -439,7 +439,8 @@ const given = (tooltip: ReactNode) =>
  * alone shows its name (`aria-label`), marked `data-tooltip-trigger="name"`, and a control with
  * words shows none; `false` shows none; words or a node show those, and describe the control,
  * unless the words are the control's own name (its `aria-label`, or else its own words), whatever
- * their case and spacing: then they show it as an icon's name is shown, and describe nothing.
+ * their case and spacing: then they show it as an icon's name is shown, and describe nothing. A
+ * control named by `aria-labelledby` is always described by its tooltip's words.
  * Inside a Tooltip of the caller's it shows
  * nothing of its own: that one speaks. At rest it draws the control alone: the tooltip's element is
  * there only while it shows, and a moment after for its fade.
@@ -469,9 +470,14 @@ export const ControlTooltip = ({
   );
   const label = children.props["aria-label"];
   const words = children.props.children;
-  // The control's name: its `aria-label`, or else its own words when they are words alone.
+  const labelledBy = children.props["aria-labelledby"];
+  // The control's name: its `aria-label`, or else its own words when they are words alone. Named
+  // by another element (`aria-labelledby`, which outranks both), its name is not known here, so
+  // no words are taken as repeating it: they describe it.
   let name: string | undefined;
-  if (typeof label === "string") {
+  if (typeof labelledBy === "string" && labelledBy.trim() !== "") {
+    name = undefined;
+  } else if (typeof label === "string") {
     name = label;
   } else if (typeof words === "string") {
     name = words;

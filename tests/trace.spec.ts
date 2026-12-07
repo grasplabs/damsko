@@ -486,6 +486,44 @@ test("a small trace's steps, its row among them and the steps inside that row st
   });
 });
 
+/**
+ * Whether a finger on each edge a neighbour could take lands on that box's own control: in
+ * `small-rows`, both rows' top and bottom and the top of a link after them in their trace; in
+ * `small-alone`, the lone row's bottom and the top of the link under its trace.
+ */
+const fingersLand = async (page: Page) =>
+  await page.evaluate(() => {
+    const [first, second] = document.querySelectorAll<HTMLElement>(
+      "[data-slot=trace-collapsible-trigger]"
+    );
+    const inside = document.querySelector<HTMLElement>("[data-testid=link]");
+    const under = [...document.querySelectorAll<HTMLElement>("a")].find(
+      (each) => each.textContent === "See every source"
+    );
+    const edges: [HTMLElement | null | undefined, "top" | "bottom"][] =
+      under === undefined
+        ? [
+            [first, "top"],
+            [first, "bottom"],
+            [second, "top"],
+            [second, "bottom"],
+            [inside, "top"],
+          ]
+        : [
+            [first, "bottom"],
+            [under, "top"],
+          ];
+    return edges.map(([box, side]) => {
+      if (box === null || box === undefined) {
+        return "missing";
+      }
+      const rect = box.getBoundingClientRect();
+      const y = side === "top" ? rect.top + 0.5 : rect.bottom - 0.5;
+      const x = rect.left + Math.min(rect.width / 2, 40);
+      return document.elementFromPoint(x, y)?.closest("button, a") === box;
+    });
+  });
+
 test.describe("on a touch screen", () => {
   test.use({
     hasTouch: true,
@@ -493,7 +531,7 @@ test.describe("on a touch screen", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("a small row's touch target takes no press from the row that opens after it, nor from a link after it", async ({
+  test("a small row's touch target takes no press from a row that opens next to it, nor from a link after it, open or closed", async ({
     page,
   }) => {
     await openExample(page, "trace", "small-rows");
@@ -503,8 +541,8 @@ test.describe("on a touch screen", () => {
       const rows = document.querySelectorAll("[data-slot=trace-collapsible]");
       const line = [
         ...document.querySelectorAll("[data-slot=trace-line]"),
-      ].findLast((each) => each.textContent?.startsWith("Wrote the answer"));
-      const last = rows.item(rows.length - 1);
+      ].find((each) => each.textContent?.startsWith("Wrote the answer"));
+      const last = rows.item(1);
       if (line === undefined) {
         return;
       }
@@ -521,30 +559,38 @@ test.describe("on a touch screen", () => {
       }
       last.after(link);
     });
-    const taken = await page.evaluate(() => {
-      const [first, second] = document.querySelectorAll<HTMLElement>(
-        "[data-slot=trace-collapsible-trigger]"
+    // Each row one line high, so each one's target reaches past it.
+    const heights = await page
+      .locator("[data-slot=trace-collapsible-trigger]")
+      .evaluateAll((triggers) =>
+        triggers.map((each) => Math.round(each.getBoundingClientRect().height))
       );
-      const link = document.querySelector<HTMLElement>("[data-testid=link]");
-      // Where a finger on an edge lands: on that box's own control. Each row's top and bottom
-      // edges, and the link's top, which the row before it would take.
-      const edges: [HTMLElement | null | undefined, "top" | "bottom"][] = [
-        [first, "top"],
-        [first, "bottom"],
-        [second, "top"],
-        [second, "bottom"],
-        [link, "top"],
-      ];
-      return edges.map(([box, side]) => {
-        if (box === null || box === undefined) {
-          return false;
-        }
-        const rect = box.getBoundingClientRect();
-        const y = side === "top" ? rect.top + 0.5 : rect.bottom - 0.5;
-        const x = rect.left + Math.min(rect.width / 2, 40);
-        return document.elementFromPoint(x, y)?.closest("button, a") === box;
-      });
-    });
-    expect(taken).toStrictEqual([true, true, true, true, true]);
+    expect(Math.max(...heights)).toBeLessThan(24);
+    expect(await fingersLand(page)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    await page.getByRole("button", { name: /Looked at 3 sources/u }).click();
+    await expect(page.getByText("Searched the web")).toBeVisible();
+    expect(await fingersLand(page)).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+  });
+
+  test("a small row alone in its trace leaves the presses of a link a gap under it to the link, open or closed", async ({
+    page,
+  }) => {
+    await openExample(page, "trace", "small-alone");
+    expect(await fingersLand(page)).toStrictEqual([true, true]);
+    await page.getByRole("button", { name: /Read 2 files/u }).click();
+    await expect(page.getByText("Read pricing-2026.pdf")).toBeVisible();
+    expect(await fingersLand(page)).toStrictEqual([true, true]);
   });
 });

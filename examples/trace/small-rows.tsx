@@ -8,44 +8,57 @@ import {
   TraceLine,
   TraceTitle,
 } from "@grasp-os/ui/components/trace";
+import { size, space } from "@grasp-os/ui/lib/tokens.stylex";
+import * as stylex from "@stylexjs/stylex";
+
+const layout = stylex.create({
+  column: {
+    display: "grid",
+    gap: space["2"],
+    width: "100%",
+    maxWidth: `calc(${size.popupWidth} * 1.6)`,
+  },
+});
 
 export default function TraceSmallRows() {
   return (
-    <Trace size="sm">
-      <TraceLine>
-        <TraceTitle>Thought for 4 seconds</TraceTitle>
-      </TraceLine>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine>
-            <TraceTitle>Looked at 3 sources</TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <Trace>
+    <div {...stylex.props(layout.column)}>
+      <Trace size="sm">
+        <TraceLine>
+          <TraceTitle>Thought briefly</TraceTitle>
+        </TraceLine>
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger>
             <TraceLine>
-              <TraceTitle>Searched the web</TraceTitle>
+              <TraceTitle>Looked at 3 sources</TraceTitle>
             </TraceLine>
-          </Trace>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger>
-          <TraceLine>
-            <TraceTitle>Ran 2 checks</TraceTitle>
-          </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          <Trace>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent>
+            <Trace>
+              <TraceLine>
+                <TraceTitle>Searched the web</TraceTitle>
+              </TraceLine>
+            </Trace>
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+        <TraceCollapsible>
+          <TraceCollapsibleTrigger>
             <TraceLine>
-              <TraceTitle>Checked the totals</TraceTitle>
+              <TraceTitle>Ran 2 checks</TraceTitle>
             </TraceLine>
-          </Trace>
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-      <TraceLine>
-        <TraceTitle>Wrote the answer</TraceTitle>
-      </TraceLine>
-    </Trace>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent>
+            <Trace>
+              <TraceLine>
+                <TraceTitle>Checked the totals</TraceTitle>
+              </TraceLine>
+            </Trace>
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+        <TraceLine>
+          <TraceTitle>Wrote the answer</TraceTitle>
+        </TraceLine>
+      </Trace>
+    </div>
   );
 }

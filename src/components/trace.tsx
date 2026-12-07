@@ -195,6 +195,7 @@ export interface TraceCollapsibleContentProps {
 const FORCED = media.forcedColors;
 const REDUCED = media.reducedMotion;
 const HOVER = media.hover;
+const COARSE = media.pointerCoarse;
 const OPEN = ":is([aria-expanded=true])";
 const OFF = ":is([data-disabled])";
 
@@ -226,7 +227,10 @@ const styles = stylex.create({
     lineHeight: font.textSmLine,
     color: colors.mutedForeground,
   },
+  // Small: its rows lift their touch targets over the steps after them (collapsibleStepSm), within
+  // the trace, never over the page round it.
   traceSm: {
+    isolation: "isolate",
     fontSize: font.textXs,
     lineHeight: font.textXsLine,
   },
@@ -363,11 +367,12 @@ const styles = stylex.create({
   },
   // Small: its trigger is as tall as its words, so among steps it takes a small step's room, and
   // towards a control above or below it its touch target reaches only the edge of its own row,
-  // where the next row's starts. Where none is, it reaches the full 44px over the lines beside it, which take no press: it
-  // stands above the steps after it, which would otherwise be drawn over it.
+  // where the next row's starts. Where none is, it reaches the full 44px over the lines beside it,
+  // which take no press. On a touch screen, where the target reaches past it, it stands above the
+  // steps after it, which would otherwise be drawn over it (inside the trace, which isolates it).
   collapsibleStepSm: {
-    position: "relative",
-    zIndex: 1,
+    position: { default: null, [COARSE]: "relative" },
+    zIndex: { default: null, [COARSE]: 1 },
     paddingBlock: { default: 0, ":not(:only-child)": space["1"] },
     "--tap-room-block": { default: null, ":not(:only-child)": space["1"] },
   },

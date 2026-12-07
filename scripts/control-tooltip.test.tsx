@@ -8,6 +8,9 @@ import { describe, expect, test } from "vitest";
 
 import { Button } from "../src/components/button";
 
+/** Whether the control is described by its tooltip (`aria-describedby`). */
+const described = (markup: string) => markup.includes("aria-describedby=");
+
 /** How the tooltip's trigger is marked: "name" when its words are the control's name. */
 const marked = (markup: string) =>
   /data-tooltip-trigger="(?<mark>[^"]*)"/u.exec(markup)?.groups?.mark;
@@ -47,5 +50,28 @@ describe("a control's tooltip that repeats its name", () => {
         )
       )
     ).toBe("");
+  });
+
+  test("words that repeat its name describe nothing; other words describe it", () => {
+    expect(
+      described(renderToStaticMarkup(<Button tooltip="Save">Save</Button>))
+    ).toBeFalsy();
+    expect(
+      described(
+        renderToStaticMarkup(<Button tooltip="Save a copy">Save</Button>)
+      )
+    ).toBeTruthy();
+  });
+
+  test("a control named by another element is described by its tooltip, whatever its words", () => {
+    const markup = renderToStaticMarkup(
+      <Button aria-labelledby="heading" tooltip="Save">
+        Save
+      </Button>
+    );
+    expect({
+      mark: marked(markup),
+      described: described(markup),
+    }).toStrictEqual({ mark: "", described: true });
   });
 });
