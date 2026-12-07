@@ -21,6 +21,8 @@ A file it refuses is said with why, under the well; in a Field's row without the
 
 `size="lg"` stands on a page of its own. Given `onUpload`, the well shows the save: the new picture dimmed with a spinner, then kept, or a destructive edge with Try again. A failed save keeps the new picture under Try again, so trying again is plain; remove puts the old one back.
 
+In a form, a picture without `onUpload` goes with the form, under its own `name` or else its Field's; with `onUpload` it is saved by it, and nothing goes with the form. Before the page's script runs the well holds the browser's own file input, and a picture chosen there is kept as the script runs. A reset of the form puts the well back as it came: a picture being read or saved is dropped and its save stopped, a refusal goes, and without `onUpload` the well shows its `defaultValue` again, or none. With `value` and no `defaultValue` the picture is the page's, and a reset leaves it, its file still going with the form; with `onUpload` a saved picture stays.
+
 <Stage path="image-upload/basic" label="Large, and saving" />
 
 <Part title="Using it" />

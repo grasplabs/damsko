@@ -1,11 +1,18 @@
 // The handover both uploads make as the page wakes: until its script runs, the browser's own file
 // input does the work, wired to its Field as the live control is; then the live control is drawn
 // in its place. A person who had already reached that input by keyboard keeps their place: focus
-// goes on to the live control, not to the page.
+// goes on to the live control, not to the page. What they chose there moves over with them.
 "use client";
 
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { FileInputController } from "@ui-sdk/react/file-input";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { RefObject } from "react";
 
 import type { FieldControlProps } from "./field";
@@ -63,6 +70,27 @@ export const fieldWiringOf = ({
 };
 
 /**
+ * The names an upload is sent under: `native` for the browser's own input until the script runs,
+ * `live` for UI SDK's File Input after. One that saves its own files (`onUpload`) sends none with
+ * its form, and until the script runs the browser's own input alone carries the name. The live one
+ * is empty, not missing, when it carries none: without a name, File Input takes its Field's.
+ */
+export const namesOf = ({
+  sentAs,
+  savesItsOwn,
+  mounted,
+}: {
+  /** Its own name, else its Field's. */
+  sentAs: string | undefined;
+  /** Whether it saves its own files (`onUpload`). */
+  savesItsOwn: boolean;
+  mounted: boolean;
+}) => ({
+  native: savesItsOwn ? undefined : sentAs,
+  live: savesItsOwn || !mounted ? "" : sentAs,
+});
+
+/**
  * The props of the browser's own file input, until the script runs: the control then, unseen over
  * what it stands in for, wired to its Field as the live control is after. Each upload draws it as
  * `<input ref={native} {...nativeInputOf(…)} />`.
@@ -104,30 +132,90 @@ export const nativeInputOf = ({
 
 /**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
- * the browser's own input, drawn only until then; `takeFocus` gives focus to the control that
- * takes its place, and runs when the input had it.
+ * the browser's own input, drawn only until then; files chosen in it move over to `files`, the live
+ * File Input's controller, once. `takeFocus` gives focus to the control that takes its place, and
+ * runs when the input had it.
  */
 export const useHandover = (
   native: RefObject<HTMLInputElement | null>,
+  files: Pick<FileInputController, "addFiles">,
   takeFocus: () => void
 ): boolean => {
   const [mounted, setMounted] = useState(false);
   const held = useRef(false);
+  // What was chosen before the script ran: copied, and left in the browser's own input, which goes
+  // on carrying it with the form until the live control takes its place. A second mount
+  // (StrictMode's) copies the same files again.
+  const early = useRef<File[]>([]);
+  const focusLive = useEffectEvent(takeFocus);
 
   useEffect(() => {
-    held.current =
-      native.current !== null && native.current === document.activeElement;
+    const input = native.current;
+    held.current = input !== null && input === document.activeElement;
+    early.current = [...(input?.files ?? [])];
     // oxlint-disable-next-line react/set-state-in-effect -- the browser's own input hands over only once the page runs its script
     setMounted(true);
   }, [native]);
 
-  // As the input leaves, before the browser takes a key: none falls on the page in between.
+  // As the input leaves, before the page is drawn again or the browser takes a key: its files are
+  // in the live control and focus is on it, so neither a send nor a key falls in between.
   useLayoutEffect(() => {
-    if (mounted && held.current) {
-      held.current = false;
-      takeFocus();
+    if (!mounted) {
+      return;
     }
-  }, [mounted, takeFocus]);
+    const taken = early.current;
+    early.current = [];
+    if (taken.length > 0) {
+      files.addFiles(taken);
+    }
+    if (held.current) {
+      held.current = false;
+      focusLive();
+    }
+  }, [mounted, files]);
 
   return mounted;
+};
+
+/**
+ * Runs `run` when the form round `inside` is put back as it came (`form.reset()`, a reset button),
+ * as UI SDK's own controls follow it: a moment later, once the form's own inputs have, and not when
+ * the reset was stopped. Heard even when the live control has nothing to put back.
+ */
+export const useFormReset = (
+  inside: RefObject<HTMLElement | null>,
+  run: () => void
+) => {
+  const onReset = useEffectEvent(run);
+  useEffect(() => {
+    // The resets heard this turn, answered once a moment later: once if any of them went ahead,
+    // and not at all once the upload has left the page.
+    let resets: Event[] = [];
+    let pending: ReturnType<typeof setTimeout> | undefined;
+    const heard = (event: Event) => {
+      if (
+        event.target === null ||
+        event.target !== inside.current?.closest("form")
+      ) {
+        return;
+      }
+      resets.push(event);
+      if (pending !== undefined) {
+        return;
+      }
+      pending = setTimeout(() => {
+        const went = resets.some((each) => !each.defaultPrevented);
+        resets = [];
+        pending = undefined;
+        if (went) {
+          onReset();
+        }
+      }, 0);
+    };
+    document.addEventListener("reset", heard, true);
+    return () => {
+      clearTimeout(pending);
+      document.removeEventListener("reset", heard, true);
+    };
+  }, [inside]);
 };
