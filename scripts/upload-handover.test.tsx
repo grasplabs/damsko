@@ -398,14 +398,17 @@ describe("a form reset round an image upload", () => {
     expect(page.querySelector("[data-slot=image-upload-error]")).toBeNull();
   });
 
-  test("kept by the page with no first picture of its own, the form still sends the picture shown", async () => {
+  test("kept by the page with no first picture of its own, the form still sends the picture shown, not read again", async () => {
     const changed = vi.fn<(value: string | null) => void>();
+    const reads = vi.spyOn(FileReader.prototype, "readAsDataURL");
     const page = await draw(<Kept changed={changed} />);
     await pick(page, [picture("face.png")]);
     await settle(() => {
       expect(changed).toHaveBeenCalledOnce();
     });
     await reset(page);
+    expect(reads).toHaveBeenCalledOnce();
+    reads.mockRestore();
     const form = page.querySelector("form");
     expect(
       form === null
@@ -439,7 +442,7 @@ describe("a form reset round an image upload", () => {
     expect(changed).toHaveBeenCalledOnce();
   });
 
-  test("two resets in one turn tell its page once, and a stopped one does not undo the other", async () => {
+  test("resets in one turn tell its page once, and a stopped last one does not undo the others", async () => {
     const changed = vi.fn<(value: string | null) => void>();
     const page = await draw(
       <form>
@@ -455,6 +458,7 @@ describe("a form reset round an image upload", () => {
     const form = page.querySelector("form");
     act(() => {
       form?.reset();
+      form?.reset();
       form?.addEventListener(
         "reset",
         (event) => {
@@ -462,7 +466,6 @@ describe("a form reset round an image upload", () => {
         },
         { once: true }
       );
-      form?.reset();
       form?.reset();
     });
     await aMoment();
