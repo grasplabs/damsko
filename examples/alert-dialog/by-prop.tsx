@@ -15,42 +15,45 @@ import { useState } from "react";
 
 // For the check only (tests/alert-dialog.spec.ts), at /examples/alert-dialog/by-prop;
 // not on the page. It is opened by `open`, with no trigger of its own: a plain button sets what
-// is asked, and the panel is drawn only while something is asked, so it leaves the page in the same
-// draw that closes it. When it closes, focus must go back to that button.
+// is asked, and its panel stays drawn under `open`, as every layer opened by `open` should.
+// When it closes, focus must go back to that button.
 export default function AlertDialogByProp() {
-  const [asking, setAsking] = useState<string | null>(null);
+  // What is asked stays after the answer, so the closing panel keeps its words; `open` says
+  // whether it is asked now.
+  const [asking, setAsking] = useState("");
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         variant="outline"
         onClick={() => {
           setAsking("Send the report?");
+
+          setOpen(true);
         }}
       >
         Ask
       </Button>
       <AlertDialog
-        open={asking !== null}
+        open={open}
         onOpenChange={(next) => {
           if (!next) {
-            setAsking(null);
+            setOpen(false);
           }
         }}
       >
-        {asking !== null && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{asking}</AlertDialogTitle>
-              <AlertDialogDescription>
-                Everyone on the team gets it by email.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Not yet</AlertDialogCancel>
-              <AlertDialogAction value="confirm">Send</AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{asking}</AlertDialogTitle>
+            <AlertDialogDescription>
+              Everyone on the team gets it by email.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Not yet</AlertDialogCancel>
+            <AlertDialogAction value="confirm">Send</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
       </AlertDialog>
     </>
   );

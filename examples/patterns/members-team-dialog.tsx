@@ -121,16 +121,21 @@ const wait = (ms: number) =>
  * The team's own dialog: its name, renamed in a field, and one field to find people and tick them.
  * Who is in the team shows ticked, first; unticking takes them out. Save changes keeps both; a team
  * with no name is refused, and in the `failSave` state the save fails and says so, keeping the
- * changes in the dialog.
+ * changes in the dialog. It stays drawn, with its content under `open`; draw it anew for each
+ * opening (a `key`), so it starts from the team as it was saved.
  */
 export function TeamDialog({
   team,
+  open,
   everyone,
   onClose,
   onSave,
   failSave = false,
 }: {
+  /** The team last opened: kept after it closes, so the closing panel keeps its name. */
   team: TeamValue | null;
+  /** Whether it is open now. */
+  open: boolean;
   everyone: readonly TeamPerson[];
   onClose: () => void;
   onSave: (team: TeamValue) => void;
@@ -200,13 +205,13 @@ export function TeamDialog({
 
   return (
     <Dialog
-      open={team !== null}
-      onOpenChange={(open, details) => {
+      open={open}
+      onOpenChange={(next, details) => {
         if (saveWorking) {
           details.cancel();
           return;
         }
-        if (!open) {
+        if (!next) {
           onClose();
         }
       }}
@@ -361,7 +366,10 @@ export default function MembersTeamDialog() {
     name: "Finance",
     members: everyone.slice(0, 6).map((person) => person.email),
   });
-  const [open, setOpen] = useState<TeamValue | null>(null);
+  // The team asked about stays after the dialog closes, so the closing panel keeps its name; `open`
+  // says whether it is open now.
+  const [team, setTeam] = useState<TeamValue | null>(null);
+  const [open, setOpen] = useState(false);
   // A new dialog each time it opens, so it starts from the team as it was saved.
   const [opened, setOpened] = useState(0);
   return (
@@ -371,21 +379,23 @@ export default function MembersTeamDialog() {
         variant="outline"
         onClick={() => {
           setOpened(opened + 1);
-          setOpen(finance);
+          setTeam(finance);
+          setOpen(true);
         }}
       >
         {finance.name}
       </Button>
       <TeamDialog
         key={opened}
-        team={open}
+        team={team}
+        open={open}
         everyone={everyone}
         onClose={() => {
-          setOpen(null);
+          setOpen(false);
         }}
         onSave={(saved) => {
           setFinance(saved);
-          setOpen(null);
+          setOpen(false);
         }}
       />
     </>
