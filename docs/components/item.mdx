@@ -112,15 +112,21 @@ Before the data, `loading` keeps every row's boxes: each part given empty waits 
 
 ## So many tiles a row
 
-`columns` (2, 3 or 4) stands so many tiles a row from a small window up, whatever their room: seven places three a row stand three, three and one. On a phone the tiles keep their least width, as many a row as fit.
+`columns` (2, 3 or 4) stands at most so many tiles a row: so many wherever the grid's own width holds them at the tile's least width, fewer where it doesn't. Seven places three a row stand three, three and one. It goes by the grid's width, not the window's, so in a narrow panel on a wide screen the tiles keep their width and stand fewer a row.
 
 <Stage path="item/columns" label="So many tiles a row" />
 
-## Done
+## Complete
 
-`done` marks a choice taken or a thing done: its edge in the success colour, with a soft glow round it. The glow is not read out, so say it in the title too, in words hidden from view: here "(in use)" after the tool's name.
+`status="complete"`, in Stepper's words, marks a thing done or a choice taken: its edge in the success colour with a soft glow inside it, so nothing reaches onto a neighbour. A screen reader hears "done" after its title, in the I18nProvider's words (`item.states.complete`). `ItemStatusMark` draws a check where you put it, so the row says it by more than colour; it draws nothing while the row is not complete.
 
-<Stage path="item/done" live label="Done" />
+<Stage path="item/status" label="Complete" />
+
+## Turning on and off
+
+A row that is a button (`onClick`) and turns something on and off takes `aria-pressed`, said as a toggle button's state. Complete while on, it says nothing more after its title: the pressed state says it.
+
+<Stage path="item/pressed" live label="Turning on and off" />
 
 ## Sizes
 
@@ -242,21 +248,27 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     {
       group: "Colour",
       key: "Link, default or muted",
-      note: "under a pointer, pressed; on a muted row laid over its own fill",
+      note: "a tint under a pointer, a deeper one pressed, laid over the row's own fill; none on the open one",
       tokens: ["accent", "accent-active"],
     },
     {
       group: "Colour",
       key: "Link, outline",
-      note: "under a pointer, pressed; laid over its own fill, so nothing behind the row shows through",
+      note: "a tint under a pointer, a deeper one pressed, laid over the row's own fill, so nothing behind the row shows through",
       tokens: ["control-hover", "control-active"],
     },
     {
       group: "Colour",
-      key: "Done",
-      value: "Its edge, a hairline ring and a {space-4} glow round it",
-      note: "forced colours: a {ring-width} line",
+      key: "Complete",
+      value: "A {hairline} edge and a {space-3} glow, both inside the row",
+      note: "ItemStatusMark: a check, {icon-sm}",
       tokens: ["success", "success-glow"],
+    },
+    {
+      group: "Colour",
+      key: "Forced colours",
+      value:
+        "An outlined, open or complete row keeps a {hairline} edge inside it; the keyboard's ring is {ring-width} over it",
     },
     {
       group: "Colour",
@@ -269,7 +281,7 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
       group: "Group",
       key: "Tiles",
       value: "{space-3} apart, each at least {item-grid-tile}",
-      note: "`columns`: 2, 3 or 4 a row from the sm breakpoint (40rem) up",
+      note: "`columns`: at most 2, 3 or 4 a row, by the grid's own width",
     },
     {
       group: "Group",
@@ -284,7 +296,7 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
   rows={[
     {
       key: "Hover",
-      value: "A link's fill changes, {duration-hover}",
+      value: "A link's tint fades in and out, {duration-hover}",
       note: "pointer only",
       tokens: ["ease"],
     },
@@ -341,8 +353,10 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
       value: "Hidden from screen readers; the words say it",
     },
     {
-      key: "Done",
-      value: "Not said by the row; the title says it in words hidden from view",
+      key: "Complete",
+      value:
+        'Said after the title ("done", I18nProvider `item.states.complete`); not on a toggle button, whose `aria-pressed` says it',
+      note: "the edge, the glow and ItemStatusMark are hidden from screen readers",
     },
     {
       key: "Contrast",
@@ -412,6 +426,11 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
   source="src/components/item.tsx"
   type="ItemGridProps"
   label="ItemGrid props"
+/>
+<Props
+  source="src/components/item.tsx"
+  type="ItemStatusMarkProps"
+  label="ItemStatusMark props"
 />
 
 </Reference>

@@ -595,88 +595,174 @@ const tilesPerRow = async (grid: Locator): Promise<number[]> =>
     return [...rows.values()];
   });
 
-test("a grid with columns stands so many tiles a row from a small window up, and as many as fit on a phone", async ({
+/** A token's colour as this engine writes it, read from a probe. */
+const colourOf = async (page: Page, token: string): Promise<string> =>
+  await page.evaluate((name) => {
+    const probe = document.createElement("div");
+    probe.style.color = `var(--damsko-${name})`;
+    document.body.append(probe);
+    const { color } = getComputedStyle(probe);
+    probe.remove();
+    return color;
+  }, token);
+
+test("a grid with columns stands at most so many tiles a row, by its own width, never narrower than a tile", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await openExample(page, "item", "columns");
   const grid = page.getByRole("list", { name: "Where your files are" });
-  // Seven places, three a row: three, three and one, at a wide window and at the small one.
+  // Seven places, three a row where three fit: three, three and one.
   expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 1]);
-  await page.setViewportSize({ width: 640, height: 800 });
-  expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 1]);
-  // On a phone the tiles keep their least width: one a row.
-  await page.setViewportSize({ width: 390, height: 800 });
+  // In a narrow panel on the same wide window: one a row, none narrower than a tile.
+  await grid.evaluate((list) => {
+    list.style.width = "360px";
+  });
   expect(await tilesPerRow(grid)).toStrictEqual([1, 1, 1, 1, 1, 1, 1]);
+  const widths = await grid.evaluate((list) =>
+    [...list.querySelectorAll(":scope > li")].map((tile) =>
+      Math.round(tile.getBoundingClientRect().width)
+    )
+  );
+  expect(Math.min(...widths)).toBeGreaterThanOrEqual(240);
 });
 
-test("a row marked done has the success edge and a glow, and its title says so; pressing it again takes both away", async ({
+test("a complete row has the success edge and a glow inside it, a check, and says it after its title; the others none", async ({
   page,
 }) => {
-  await openExample(page, "item", "done");
-  /**
-   * Whether the row's edge (a hairline ring) is in the success colour and its glow round it,
-   * each colour as this engine writes it, read from a probe.
-   */
-  const looks = async (name: RegExp) =>
-    await page.getByRole("button", { name }).evaluate((press) => {
-      const [success = "", glow = ""] = ["success", "success-glow"].map(
-        (token) => {
-          const probe = document.createElement("div");
-          probe.style.color = `var(--damsko-${token})`;
-          document.body.append(probe);
-          const { color } = getComputedStyle(probe);
-          probe.remove();
-          return color;
-        }
-      );
-      const row = press.closest<HTMLElement>("[data-slot=item]") ?? press;
-      const { boxShadow } = getComputedStyle(row);
+  await openExample(page, "item", "status");
+  const list = page.getByRole("list", { name: "Getting started" });
+  const rows = list.getByRole("listitem");
+  await expect(rows.nth(0)).toContainText("Add your company's name, done");
+  await expect(rows.nth(2)).not.toContainText(", done");
+  const success = await colourOf(page, "success");
+  const glow = await colourOf(page, "success-glow");
+  const looks = await rows.evaluateAll((items) =>
+    items.map((item) => {
+      const row = item.querySelector<HTMLElement>("[data-slot=item]");
+      const shadow = row === null ? "" : getComputedStyle(row).boxShadow;
       return {
-        edge: boxShadow.includes(success),
-        glow: boxShadow.includes(glow),
+        shadow,
+        mark: item.querySelector("[data-slot=item-status-mark]") !== null,
       };
-    });
-  await expect(
-    page.getByRole("button", { name: "Slack (in use)" })
-  ).toBeVisible();
-  expect(await looks(/^Slack/u)).toStrictEqual({ edge: true, glow: true });
-  expect(await looks(/^Notion/u)).toStrictEqual({ edge: false, glow: false });
-  await page.getByRole("button", { name: "Notion", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Notion (in use)" })
-  ).toBeVisible();
-  expect(await looks(/^Notion/u)).toStrictEqual({ edge: true, glow: true });
-  await page.getByRole("button", { name: "Slack (in use)" }).click();
-  await expect(
-    page.getByRole("button", { name: "Slack", exact: true })
-  ).toBeVisible();
-  expect(await looks(/^Slack/u)).toStrictEqual({ edge: false, glow: false });
+    })
+  );
+  expect(
+    looks.map(({ shadow, mark }) => ({
+      edge: shadow.includes(success),
+      glow: shadow.includes(glow),
+      // Every layer of a complete row's drawn inside it: nothing reaches onto a neighbour.
+      inside: shadow.includes(success)
+        ? shadow
+            .split(/,(?![^(]*\))/u)
+            .every((layer) => layer.includes("inset"))
+        : null,
+      mark,
+    }))
+  ).toStrictEqual([
+    { edge: true, glow: true, inside: true, mark: true },
+    { edge: true, glow: true, inside: true, mark: true },
+    { edge: false, glow: false, inside: null, mark: false },
+  ]);
 });
 
-test("an outlined row keeps its solid fill under the pointer: the hover tint lies over it, nothing behind shows through", async ({
+test("a row that turns on and off is a toggle button: pressed while complete, its check with it, and named by its title alone", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  const notion = page.getByRole("button", { name: "Notion", exact: true });
+  const marks = page.locator("[data-slot=item-status-mark]");
+  await expect(slack).toHaveAttribute("aria-pressed", "true");
+  await expect(notion).toHaveAttribute("aria-pressed", "false");
+  await expect(marks).toHaveCount(1);
+  await notion.click();
+  await expect(notion).toHaveAttribute("aria-pressed", "true");
+  await expect(marks).toHaveCount(2);
+  await slack.click();
+  await expect(slack).toHaveAttribute("aria-pressed", "false");
+  await expect(marks).toHaveCount(1);
+});
+
+test("a complete row's press shows the keyboard's ring, and in forced colours the ring stands apart from its edge", async ({
+  page,
+}) => {
+  await openExample(page, "item", "pressed");
+  const slack = page.getByRole("button", { name: "Slack", exact: true });
+  const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+  /** The row's outline and its forced-colours edge, at rest and with the keyboard's focus. */
+  const looks = async (forcedColors: "none" | "active") => {
+    await page.emulateMedia({ forcedColors });
+    const ring = async () =>
+      await row.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const edge = getComputedStyle(element, "::after");
+        return {
+          outline:
+            style.outlineStyle === "none"
+              ? "none"
+              : `${style.outlineStyle} ${style.outlineWidth}`,
+          edge:
+            edge.content === "none"
+              ? "none"
+              : `${edge.borderTopStyle} ${edge.borderTopWidth}`,
+        };
+      });
+    await page.mouse.click(1, 1);
+    const rest = await ring();
+    await slack.focus();
+    // A key, so the focus is the keyboard's.
+    await page.keyboard.press("Shift");
+    return { rest, focused: await ring() };
+  };
+  expect(await looks("none")).toStrictEqual({
+    rest: { outline: "none", edge: "none" },
+    focused: { outline: "solid 2px", edge: "none" },
+  });
+  expect(await looks("active")).toStrictEqual({
+    rest: { outline: "none", edge: "solid 1px" },
+    focused: { outline: "solid 2px", edge: "solid 1px" },
+  });
+});
+
+test("a pressable row's tint fades in over its own solid fill under the pointer, deepens under a press, and stays off the open one", async ({
   page,
 }) => {
   await openExample(page, "item", "grid", { theme: "dark" });
   const slack = page.getByRole("link", { name: /^Slack/u });
-  await slack.hover();
+  const row = slack.locator("xpath=ancestor::*[@data-slot='item'][1]");
+  const tint = row.locator("[data-slot=item-tint]");
+  const hover = await colourOf(page, "control-hover");
+  const press = await colourOf(page, "control-active");
   const fill = async () =>
-    await slack.evaluate((link) => {
-      const row = link.closest<HTMLElement>("[data-slot=item]") ?? link;
-      const style = getComputedStyle(row);
-      // Drawn on a canvas, the colour's alpha is read the same way in every engine.
+    await row.evaluate((element) => {
       const canvas = document.createElement("canvas").getContext("2d");
       if (canvas === null) {
-        return { solid: false, tinted: false };
+        return false;
       }
-      canvas.fillStyle = style.backgroundColor;
+      canvas.fillStyle = getComputedStyle(element).backgroundColor;
       canvas.fillRect(0, 0, 1, 1);
-      const alpha = canvas.getImageData(0, 0, 1, 1).data.at(3);
-      return {
-        solid: alpha === 255,
-        tinted: style.backgroundImage.includes("gradient"),
-      };
+      return canvas.getImageData(0, 0, 1, 1).data.at(3) === 255;
     });
-  // Read once the tint has come in.
-  await expect.poll(fill).toStrictEqual({ solid: true, tinted: true });
+  // It fades: its opacity moves over the hover's time, never at once.
+  const fades = await tint.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return (
+      style.transitionProperty.includes("opacity") &&
+      style.transitionDuration !== "0s"
+    );
+  });
+  expect(fades).toBe(true);
+  await slack.hover();
+  await expect(tint).toHaveCSS("opacity", "1");
+  await expect(tint).toHaveCSS("background-color", hover);
+  expect(await fill()).toBe(true);
+  await page.mouse.down();
+  await expect(tint).toHaveCSS("background-color", press);
+  await page.mouse.up();
+  // The open one of a list keeps its selected fill under a pointer: no tint over it.
+  await openExample(page, "item", "router");
+  const open = page.locator("[data-slot=item]:has([aria-current=page])");
+  await expect(open).toHaveCount(1);
+  await expect(open.locator("[data-slot=item-tint]")).toHaveCount(0);
 });

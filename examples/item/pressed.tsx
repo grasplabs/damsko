@@ -3,14 +3,14 @@
 import { BrandIcon } from "@grasp-os/ui/components/brand-icon";
 import {
   Item,
+  ItemActions,
   ItemContent,
   ItemDescription,
   ItemGrid,
   ItemMedia,
+  ItemStatusMark,
   ItemTitle,
 } from "@grasp-os/ui/components/item";
-import { visuallyHidden } from "@grasp-os/ui/lib/styles";
-import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 
 import { logos } from "../brand-icon/logos";
@@ -21,20 +21,22 @@ const tools = [
   { brand: "github", name: "GitHub", fact: "Code and issues" },
 ] as const;
 
-// Choices taken: each tile a button that marks its tool as used, its edge then in the success
-// colour with a soft glow round it. The glow is not read out, so the title says it too.
-export default function ItemDone() {
+// Tiles that turn on and off: each a toggle button (`aria-pressed`), complete while on, its edge in
+// the success colour with a soft glow inside it and a check at its end. The pressed state says it to
+// a screen reader, so the row's own word for its status is left out.
+export default function ItemPressed() {
   const [used, setUsed] = useState<readonly string[]>(["Slack"]);
   return (
     <ItemGrid aria-label="Tools your team uses" columns={3}>
       {tools.map((tool) => {
-        const done = used.includes(tool.name);
+        const on = used.includes(tool.name);
         return (
           <Item
             key={tool.name}
             variant="outline"
             size="xs"
-            done={done}
+            status={on ? "complete" : undefined}
+            aria-pressed={on}
             onClick={() => {
               setUsed((was) =>
                 was.includes(tool.name)
@@ -47,14 +49,12 @@ export default function ItemDone() {
               <BrandIcon {...logos[tool.brand]} size="sm" decorative />
             </ItemMedia>
             <ItemContent>
-              <ItemTitle>
-                {tool.name}
-                {done && (
-                  <span {...stylex.props(visuallyHidden)}> (in use)</span>
-                )}
-              </ItemTitle>
+              <ItemTitle>{tool.name}</ItemTitle>
               <ItemDescription>{tool.fact}</ItemDescription>
             </ItemContent>
+            <ItemActions>
+              <ItemStatusMark />
+            </ItemActions>
           </Item>
         );
       })}

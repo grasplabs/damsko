@@ -47,7 +47,12 @@ const showsFocus = async (page: Page) =>
       parts
         .map((part) => {
           const style = getComputedStyle(part);
-          return `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor} ${style.boxShadow} ${style.borderColor}`;
+          // An outline whose style is none draws nothing, whatever its width and colour say.
+          const outline =
+            style.outlineStyle === "none"
+              ? "none"
+              : `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`;
+          return `${outline} ${style.boxShadow} ${style.borderColor}`;
         })
         .join("|");
     const name =
