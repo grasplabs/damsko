@@ -485,3 +485,66 @@ test("a small trace's steps, its row among them and the steps inside that row st
     failedInRed: true,
   });
 });
+
+test.describe("on a touch screen", () => {
+  test.use({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+
+  test("a small row's touch target takes no press from the row that opens after it, nor from a link after it", async ({
+    page,
+  }) => {
+    await openExample(page, "trace", "small-rows");
+    // A line that is a link, after the second row, as a product writes one: the trace's own line
+    // inside a link.
+    await page.evaluate(() => {
+      const rows = document.querySelectorAll("[data-slot=trace-collapsible]");
+      const line = [
+        ...document.querySelectorAll("[data-slot=trace-line]"),
+      ].findLast((each) => each.textContent?.startsWith("Wrote the answer"));
+      const last = rows.item(rows.length - 1);
+      if (line === undefined) {
+        return;
+      }
+      const link = document.createElement("a");
+      link.href = "#price-list";
+      link.dataset.testid = "link";
+      link.style.display = "block";
+      const copy = line.cloneNode(true);
+      if (copy instanceof HTMLElement) {
+        copy
+          .querySelector("[data-slot=trace-title]")
+          ?.replaceChildren("Opened the price list");
+        link.append(copy);
+      }
+      last.after(link);
+    });
+    const taken = await page.evaluate(() => {
+      const [first, second] = document.querySelectorAll<HTMLElement>(
+        "[data-slot=trace-collapsible-trigger]"
+      );
+      const link = document.querySelector<HTMLElement>("[data-testid=link]");
+      // Where a finger on an edge lands: on that box's own control. Each row's top and bottom
+      // edges, and the link's top, which the row before it would take.
+      const edges: [HTMLElement | null | undefined, "top" | "bottom"][] = [
+        [first, "top"],
+        [first, "bottom"],
+        [second, "top"],
+        [second, "bottom"],
+        [link, "top"],
+      ];
+      return edges.map(([box, side]) => {
+        if (box === null || box === undefined) {
+          return false;
+        }
+        const rect = box.getBoundingClientRect();
+        const y = side === "top" ? rect.top + 0.5 : rect.bottom - 0.5;
+        const x = rect.left + Math.min(rect.width / 2, 40);
+        return document.elementFromPoint(x, y)?.closest("button, a") === box;
+      });
+    });
+    expect(taken).toStrictEqual([true, true, true, true, true]);
+  });
+});

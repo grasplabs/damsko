@@ -361,15 +361,15 @@ const styles = stylex.create({
       ":not(:only-child)": `calc(${space["2"]} - ${ROOM})`,
     },
   },
-  // Small: its trigger is as tall as its words, so among steps it takes a small step's room. Its
-  // touch target is taller than that room: it reaches past the row as far as it needs (the room
-  // unset, as a column's is), over the lines beside it, which take no press: it stands above the
-  // steps after it, which would otherwise be drawn over it.
+  // Small: its trigger is as tall as its words, so among steps it takes a small step's room, and
+  // towards a control above or below it its touch target reaches only the edge of its own row,
+  // where the next row's starts. Where none is, it reaches the full 44px over the lines beside it, which take no press: it
+  // stands above the steps after it, which would otherwise be drawn over it.
   collapsibleStepSm: {
     position: "relative",
     zIndex: 1,
     paddingBlock: { default: 0, ":not(:only-child)": space["1"] },
-    "--tap-room-block": "initial",
+    "--tap-room-block": { default: null, ":not(:only-child)": space["1"] },
   },
   // The trigger: the original's activity line, only as wide as its line and chevron (a card's width
   // in a card), at the text's own weight and line, muted until the pointer is on it or it is open,
