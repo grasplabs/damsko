@@ -261,6 +261,7 @@
         "@damsko/collapsible",
         "@damsko/context-menu",
         "@damsko/dropdown-menu",
+        "@damsko/hooks",
         "@damsko/inline-edit",
         "@damsko/lib",
         "@damsko/page-header",
@@ -1600,7 +1601,7 @@
       "name": "hooks",
       "type": "registry:hook",
       "title": "Hooks",
-      "description": "The hooks the components share: an action's states, copying, a long run, and which edges of a scroller have more beyond them.",
+      "description": "The hooks the components share: an action's states, copying, a long run, which edges of a scroller have more beyond them, and the narrow window with the sheets that belong to it.",
       "registryDependencies": [
         "@damsko/lib"
       ],
@@ -1618,6 +1619,11 @@
           "path": "src/hooks/use-copy.ts",
           "type": "registry:file",
           "target": "~/src/hooks/use-copy.ts"
+        },
+        {
+          "path": "src/hooks/use-narrow-window.ts",
+          "type": "registry:file",
+          "target": "~/src/hooks/use-narrow-window.ts"
         },
         {
           "path": "src/hooks/use-runs-long.ts",
@@ -2900,6 +2906,7 @@
       ],
       "registryDependencies": [
         "@damsko/collapsible",
+        "@damsko/hooks",
         "@damsko/input",
         "@damsko/lib",
         "@damsko/sheet",

@@ -663,7 +663,7 @@ test("the page's name renames in a popup: from the keys, a taken name keeps it o
   ).toBeVisible();
 });
 
-test("the end panel resizes from its handle with the arrow keys, and its button hides it", async ({
+test("the end panel resizes from its handle with the arrow keys, and its button hides and shows it beside the page", async ({
   page,
 }) => {
   await openExample(page, "app-shell-01", "panel");
@@ -685,12 +685,16 @@ test("the end panel resizes from its handle with the arrow keys, and its button 
   await expect(panel).toBeVisible();
 });
 
-test("on a phone the panel is a sheet: Tab stays inside, and Escape gives focus back", async ({
+test("on a phone the panel is a sheet of its own, closed though the panel stands beside a wide page: Tab stays inside, and Escape gives focus back", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 390, height: 800 });
   await openExample(page, "app-shell-01", "panel");
   const button = page.getByRole("button", { name: PANEL });
+  await expect(
+    page.getByRole("complementary", { name: "Note details" })
+  ).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await page.setViewportSize({ width: 390, height: 800 });
   await expect(button).toHaveAttribute("aria-expanded", "false");
   await expect(
     page.getByRole("complementary", { name: "Note details" })
@@ -713,6 +717,57 @@ test("on a phone the panel is a sheet: Tab stays inside, and Escape gives focus 
   await expect(sheet).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+// The panel kept by the shell itself, and by the page (`panelOpen`, `panelOpenMobile`): one state
+// beside the page and one for its sheet, which belongs to the narrow window alone.
+for (const { component, example, presses } of [
+  // Shown beside at first: hidden, then shown again.
+  { component: "app-shell-01", example: "panel", presses: 2 },
+  // Kept by the page, hidden beside at first.
+  { component: "page-header", example: "band", presses: 1 },
+]) {
+  test(`${example}: the panel shown beside a wide page by its button stays out of the way as the window narrows: its sheet stays closed until asked`, async ({
+    page,
+  }) => {
+    await openExample(page, component, example);
+    const button = page.getByRole("button", { name: PANEL });
+    const sheet = page.getByRole("dialog", { name: "Details" });
+    for (let press = 0; press < presses; press += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one press after the other
+      await button.click();
+    }
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(sheet).toBeHidden();
+    // The page behind is not held: the button opens the sheet.
+    await button.click();
+    await expect(sheet).toBeVisible();
+  });
+
+  test(`${example}: on a phone the panel's sheet left open as the window widens is closed when it narrows again; turned, still narrow, it stays open`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openExample(page, component, example);
+    const button = page.getByRole("button", { name: PANEL });
+    const sheet = page.getByRole("dialog", { name: "Details" });
+    await button.click();
+    await expect(sheet).toBeVisible();
+    await page.setViewportSize({ width: 800, height: 390 });
+    await expect(sheet).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(
+      page.getByRole("complementary", { name: "Sidebar" })
+    ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(sheet).toBeHidden();
+    await button.click();
+    await expect(sheet).toBeVisible();
+  });
+}
 
 test("on a phone the sidebar is a sheet, and a link followed in it closes it", async ({
   page,

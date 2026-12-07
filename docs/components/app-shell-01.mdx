@@ -39,7 +39,7 @@ A dock the product lays over the card's foot (a bar of its own, through `overlay
 
 ## A panel at the end
 
-`panel` holds one Side panel at the page's end, seated unframed, from the card's top beside the page's bar. Drag its handle or move it with the arrow keys; the bar's panel button hides and shows it. On a narrow window it opens as a sheet from the end, which holds Tab inside and gives focus back to the button when it closes. Keep it with `panelOpen` and `onPanelOpenChange`.
+`panel` holds one Side panel at the page's end, seated unframed, from the card's top beside the page's bar. Drag its handle or move it with the arrow keys; the bar's panel button hides and shows it. On a narrow window it opens as a sheet from the end, which holds Tab inside and gives focus back to the button when it closes. As the sidebar does, it keeps one state for each layout: beside the page (`panelOpen`, `onPanelOpenChange`; open at first, kept across a resize) and its sheet (`panelOpenMobile`, `onPanelOpenMobileChange`; closed at first). The bar's button opens and closes the one shown. The sheet never opens because the window narrowed, and closes as the window widens (`onPanelOpenMobileChange(false)`). A page's own control that opens the panel reads `useSidebar().isMobile` for the one shown.
 
 <Stage path="app-shell-01/panel" label="A panel at the end" />
 

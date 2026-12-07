@@ -21,6 +21,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@grasp-os/ui/components/sidebar";
 import {
   FileIcon,
@@ -82,12 +83,43 @@ const paragraphs = Array.from(
     `Point ${index + 1}: who in Finance owns which close, what they asked for, and what still needs an answer before the interviews.`
 );
 
+// Details opens and closes the panel in the layout shown: beside the page, or its sheet on a narrow
+// window.
+const DetailsButton = ({
+  beside,
+  sheet,
+  onBesideChange,
+  onSheetChange,
+}: {
+  beside: boolean;
+  sheet: boolean;
+  onBesideChange: (open: boolean) => void;
+  onSheetChange: (open: boolean) => void;
+}) => {
+  const { isMobile } = useSidebar();
+  const open = isMobile ? sheet : beside;
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-pressed={open}
+      onClick={() => {
+        (isMobile ? onSheetChange : onBesideChange)(!open);
+      }}
+    >
+      Details
+    </Button>
+  );
+};
+
 // A note's page, its head a banner (PageHeader variant="banner"): flush under the shell's header,
 // edge to edge of the card, the dither faint behind the title, one hairline along its foot. Its
 // actions stand on the title's line; Details opens the page's own panel, where the band ends at the
 // panel's line.
 export default function PageHeaderBand() {
+  // The panel keeps one state beside the page and one for its sheet on a narrow window.
   const [details, setDetails] = useState(false);
+  const [detailsSheet, setDetailsSheet] = useState(false);
   return (
     <div {...stylex.props(layout.window)}>
       <AppShell
@@ -138,6 +170,8 @@ export default function PageHeaderBand() {
         }
         panelOpen={details}
         onPanelOpenChange={setDetails}
+        panelOpenMobile={detailsSheet}
+        onPanelOpenMobileChange={setDetailsSheet}
       >
         <AppShellHeader
           breadcrumb={[
@@ -167,16 +201,12 @@ export default function PageHeaderBand() {
                 >
                   <Icon icon={LinkIcon} />
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-pressed={details}
-                  onClick={() => {
-                    setDetails(!details);
-                  }}
-                >
-                  Details
-                </Button>
+                <DetailsButton
+                  beside={details}
+                  sheet={detailsSheet}
+                  onBesideChange={setDetails}
+                  onSheetChange={setDetailsSheet}
+                />
               </>
             }
           />

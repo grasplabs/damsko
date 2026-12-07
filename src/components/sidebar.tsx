@@ -75,7 +75,6 @@ import {
   Fragment,
   use,
   useEffect,
-  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -89,6 +88,7 @@ import type {
   ReactNode,
 } from "react";
 
+import { useClosesWhenWide, useNarrowWindow } from "../hooks/use-narrow-window";
 import { useI18n } from "../lib/i18n";
 import { ChevronLeftIcon, Icon, PanelLeftIcon } from "../lib/icons";
 import { focusRingInset, scrollbarHidden } from "../lib/styles";
@@ -102,7 +102,7 @@ import {
   size,
   space,
 } from "../lib/tokens.stylex";
-import { durations, px } from "../lib/tokens.values";
+import { durations } from "../lib/tokens.values";
 import {
   announce,
   className,
@@ -127,9 +127,6 @@ import type { TooltipProps } from "./tooltip";
 
 /** The keys that fold the sidebar and open it again: Cmd+B on a Mac, Ctrl+B elsewhere. */
 export const SIDEBAR_KEYBOARD_SHORTCUT = "mod+b";
-
-// Under the lg breakpoint the sidebar is a sheet: the page is too narrow to stand beside it.
-const MOBILE = `(width < ${px.lg}px)`;
 
 // ---- The look ------------------------------------------------------------------------------------
 
@@ -1094,15 +1091,6 @@ const watchKept = (change: () => void) => {
   };
 };
 
-const watchMobile = (change: () => void) => {
-  const query = window.matchMedia(MOBILE);
-  query.addEventListener("change", change);
-  return () => {
-    query.removeEventListener("change", change);
-  };
-};
-const onMobile = () => window.matchMedia(MOBILE).matches;
-const notOnMobile = () => false;
 const nothingKept = () => readKept();
 
 // Every provider on the page, so that only one answers the keys.
@@ -1244,7 +1232,8 @@ export const SidebarProvider = ({
     () => readKept(storageKey),
     nothingKept
   );
-  const isMobile = useSyncExternalStore(watchMobile, onMobile, notOnMobile);
+  // Under the lg breakpoint the sidebar is a sheet: the page is too narrow to stand beside it.
+  const isMobile = useNarrowWindow();
   const [open, setOpen, openNow] = useHeld(
     given,
     kept ?? defaultOpen,
@@ -1258,21 +1247,11 @@ export const SidebarProvider = ({
     false,
     onOpenMobileChange
   );
-  // The sheet belongs to the narrow window: as the window widens past it the sheet closes, through
-  // its own setter, so a page keeping the state hears it, and it never opens again by itself when
-  // the window narrows. Turned within the narrow width, it stays as it is.
-  const leaveNarrow = useEffectEvent((event: MediaQueryListEvent) => {
-    if (!event.matches && openMobileNow()) {
-      setOpenMobile(false);
-    }
+  // The sheet belongs to the narrow window: it closes as the window widens past it
+  // (hooks/use-narrow-window), through its own setter, so a page keeping the state hears it.
+  useClosesWhenWide(openMobileNow, () => {
+    setOpenMobile(false);
   });
-  useEffect(() => {
-    const query = window.matchMedia(MOBILE);
-    query.addEventListener("change", leaveNarrow);
-    return () => {
-      query.removeEventListener("change", leaveNarrow);
-    };
-  }, []);
   const id = useId();
   const element = useRef<HTMLDivElement | null>(null);
 

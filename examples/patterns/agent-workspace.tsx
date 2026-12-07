@@ -76,6 +76,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@grasp-os/ui/components/sidebar";
 import {
   Source,
@@ -237,6 +238,28 @@ const AgentWords = ({
   </Message>
 );
 
+// Opens the panel in the layout shown: beside the page, or its sheet on a narrow window.
+const SeeTheChange = ({
+  onOpen,
+  onOpenMobile,
+}: {
+  onOpen: (open: boolean) => void;
+  onOpenMobile: (open: boolean) => void;
+}) => {
+  const { isMobile } = useSidebar();
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={() => {
+        (isMobile ? onOpenMobile : onOpen)(true);
+      }}
+    >
+      See the change
+    </Button>
+  );
+};
+
 const AgentWorkspace = () => {
   const [run, setRun] = useState(0);
   // It opens with the request waiting, so the whole conversation is in the first HTML and can be
@@ -245,7 +268,9 @@ const AgentWorkspace = () => {
   // Steps started while working; words shown while answering or publishing.
   const [count, setCount] = useState(0);
   const [decision, setDecision] = useState<boolean | undefined>();
+  // The panel keeps one state beside the page and one for its sheet on a narrow window.
   const [panelOpen, setPanelOpen] = useState<boolean | undefined>(undefined);
+  const [panelOpenMobile, setPanelOpenMobile] = useState(false);
   // Search chats, and the chat it last opened: its name stands in the crumbs.
   const [searching, setSearching] = useState(false);
   const [chat, setChat] = useState(chats[0]?.value);
@@ -456,6 +481,8 @@ const AgentWorkspace = () => {
         panel={panel}
         panelOpen={panelOpen}
         onPanelOpenChange={setPanelOpen}
+        panelOpenMobile={panelOpenMobile}
+        onPanelOpenMobileChange={setPanelOpenMobile}
       >
         <AppShellHeader
           breadcrumb={[{ label: "Chat", href: "#chat" }]}
@@ -585,15 +612,10 @@ const AgentWorkspace = () => {
                     )}
                     {phase === "asking" && decision === undefined && (
                       <MessageScrollerItem key="see">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            setPanelOpen(true);
-                          }}
-                        >
-                          See the change
-                        </Button>
+                        <SeeTheChange
+                          onOpen={setPanelOpen}
+                          onOpenMobile={setPanelOpenMobile}
+                        />
                       </MessageScrollerItem>
                     )}
                     {allowed && (
