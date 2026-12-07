@@ -695,17 +695,22 @@ test("a row with nothing to do has no menu at its end, its cell kept, and the ro
   }
 });
 
+/** Does a row's action from the keyboard: its menu opened with Enter, the action taken with Enter. */
+const actOnRow = async (page: Page, row: string, action: string) => {
+  await page.getByRole("button", { name: `Actions for ${row}` }).focus();
+  await page.keyboard.press("Enter");
+  const item = page.getByRole("menuitem", { name: action });
+  await item.focus();
+  await expect(item).toBeFocused();
+  await page.keyboard.press("Enter");
+};
+
 test("an action that leaves its row nothing to do gives focus to that row, not the next", async ({
   page,
 }) => {
   await openExample(page, "data-table", "some-actions");
   const table = page.getByRole("table", { name: "Reports" });
-  await table
-    .getByRole("button", { name: "Actions for Quarterly summary" })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "Hand over to Jonas Weber" })
-    .click();
+  await actOnRow(page, "Quarterly summary", "Hand over to Jonas Weber");
   await expect(
     table.getByRole("button", { name: /^Actions for/u })
   ).toHaveCount(0);
@@ -720,10 +725,7 @@ test("an action that takes its row away gives focus to the next row, though that
 }) => {
   await openExample(page, "data-table", "some-actions");
   const table = page.getByRole("table", { name: "Reports" });
-  await table
-    .getByRole("button", { name: "Actions for Quarterly summary" })
-    .click();
-  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await actOnRow(page, "Quarterly summary", "Archive");
   await expect(table.locator("tbody tr")).toHaveCount(3);
   // The next report, which only opens: its link, not the page.
   await expect(
