@@ -1,7 +1,7 @@
 // ImageUploads a spec sends (tests/file-upload.spec.ts): in a form that posts its files, one whose
 // picture goes with the form, one that saves its own (`onUpload`) under a name of its own, and one
 // in a Field out of use, so a spec can see what the form sends and how the well looks, before the
-// script runs and after.
+// script runs and after. Large, as a form of its own on a page has them.
 "use client";
 
 import { Button } from "@grasp-os/ui/components/button";
@@ -30,15 +30,15 @@ export default function ImageUploadFormScript() {
     >
       <Field name="picture">
         <FieldLabel>Your picture</FieldLabel>
-        <ImageUpload fallback="LV" />
+        <ImageUpload fallback="LV" size="lg" />
       </Field>
       <Field name="logo">
         <FieldLabel>Logo</FieldLabel>
-        <ImageUpload fallback="NF" name="logo-file" onUpload={save} />
+        <ImageUpload fallback="NF" size="lg" name="logo-file" onUpload={save} />
       </Field>
       <Field name="badge" disabled>
         <FieldLabel>Badge</FieldLabel>
-        <ImageUpload fallback="B" />
+        <ImageUpload fallback="B" size="lg" />
       </Field>
       <Button type="submit">Send</Button>
     </form>
