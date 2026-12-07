@@ -2804,6 +2804,9 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
   const back = useRef<HTMLElement | null>(null);
   const rowBack = useRef<{ id: string; ids: string[] } | null>(null);
   const settle = useRef(false);
+  // A row's action that changes nothing still draws the table again, so focus settles now, not at
+  // some later change.
+  const [, redraw] = useState(0);
   useEffect(() => {
     if (!settle.current) {
       return;
@@ -2829,6 +2832,7 @@ export const DataTable = <Row extends RowData>(props: DataTableProps<Row>) => {
         ids: model.table.getRowModel().rows.map((row) => row.id),
       };
       settle.current = true;
+      redraw((count) => count + 1);
       action.onSelect();
     },
   };
