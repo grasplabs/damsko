@@ -55,27 +55,196 @@ test("the bar draws its path as a slash between steps, the page in medium weight
   expect(rule).toBe("1px");
 });
 
-test("the bar's rule stops inside the card's edge line beside the sidebar, and runs edge to edge on a phone", async ({
+/** The card (the main landmark) and its bar: their boxes, the card's border, and its padding box. */
+const cardAndBar = async (page: Page) =>
+  await page.getByRole("main").evaluate((card) => {
+    const bar = card.querySelector("header");
+    const outer = card.getBoundingClientRect();
+    const style = getComputedStyle(card);
+    const inner = {
+      left: outer.left + card.clientLeft,
+      right: outer.left + card.clientLeft + card.clientWidth,
+    };
+    const drawn = bar?.getBoundingClientRect();
+    return {
+      border: style.borderTopWidth,
+      inner,
+      bar: { left: drawn?.left ?? 0, right: drawn?.right ?? 0 },
+      rule: bar === null ? "" : getComputedStyle(bar).borderBottomWidth,
+    };
+  });
+
+/** Within half a pixel: engines place fractions of a pixel differently. */
+const near = (received: number, expected: number) => {
+  expect(Math.abs(received - expected)).toBeLessThan(0.5);
+};
+
+test("the card's edge is a hairline border, and the bar's rule spans the card inside it; on a phone, edge to edge", async ({
   page,
 }) => {
-  const ends = async () =>
-    await page.getByRole("main").evaluate((card) => {
-      const bar = card.querySelector("header");
-      const outer = card.getBoundingClientRect();
-      const inner = bar?.getBoundingClientRect();
-      return {
-        start: (inner?.left ?? 0) - outer.left,
-        end: outer.right - (inner?.right ?? 0),
-        rule: bar === null ? "" : getComputedStyle(bar).borderBottomWidth,
-      };
-    });
   await openExample(page, "app-shell-01", "basic");
-  // The card's line is a hairline inside its edge: the bar's rule ends where that line begins.
-  expect(await ends()).toEqual({ start: 1, end: 1, rule: "1px" });
+  const wide = await cardAndBar(page);
+  expect(wide.border).toBe("1px");
+  expect(wide.rule).toBe("1px");
+  near(wide.bar.left, wide.inner.left);
+  near(wide.bar.right, wide.inner.right);
   await page.setViewportSize({ width: 390, height: 844 });
   await openExample(page, "app-shell-01", "basic");
-  expect(await ends()).toEqual({ start: 0, end: 0, rule: "1px" });
+  const phone = await cardAndBar(page);
+  expect(phone.border).toBe("0px");
+  near(phone.bar.left, phone.inner.left);
+  near(phone.bar.right, phone.inner.right);
 });
+
+for (const rtl of [false, true]) {
+  test(`with the end panel open${rtl ? ", right to left," : ""} the bar's rule runs up to the panel's handle, with no gap`, async ({
+    page,
+  }) => {
+    await openExample(page, "app-shell-01", "panel");
+    if (rtl) {
+      await page.evaluate(() => {
+        document.documentElement.dir = "rtl";
+      });
+    }
+    const handle = await page
+      .getByRole("separator", { name: "Resize the panel" })
+      .evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        return { left, right };
+      });
+    const { bar } = await cardAndBar(page);
+    if (rtl) {
+      near(bar.left, handle.right);
+    } else {
+      near(bar.right, handle.left);
+    }
+  });
+}
+
+test("in forced colours the card keeps its edge, a 1px border in the system's ink", async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await openExample(page, "app-shell-01", "basic");
+  const card = page.getByRole("main");
+  await expect(card).toHaveCSS("border-top-style", "solid");
+  await expect(card).toHaveCSS("border-top-width", "1px");
+  const ink = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "CanvasText";
+    document.body.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return colour;
+  });
+  await expect(card).toHaveCSS("border-top-color", ink);
+});
+
+/**
+ * Where the bar's rule meets the card's start edge, as the screen draws it at the page's pixel
+ * ratio: for each row of device pixels the rule darkens, the pixels from the card's edge inwards,
+ * and the edge's own pixels in rows clear of the rule, as luminance (0 to 255).
+ */
+const meeting = async (page: Page) => {
+  const { inner } = await cardAndBar(page);
+  const ruleY = await page
+    .getByRole("main")
+    .locator("header")
+    .first()
+    .evaluate((bar) => bar.getBoundingClientRect().bottom);
+  const clip = { x: inner.left - 4, y: ruleY - 6, width: 16, height: 12 };
+  const shot = await page.screenshot({ clip, scale: "device" });
+  return await page.evaluate(
+    async ({ png, across }) => {
+      const bytes = Uint8Array.from(
+        atob(png),
+        (char) => char.codePointAt(0) ?? 0
+      );
+      const bitmap = await createImageBitmap(
+        new Blob([bytes], { type: "image/png" })
+      );
+      const { width, height } = bitmap;
+      const context = new OffscreenCanvas(width, height).getContext("2d");
+      if (context === null) {
+        throw new Error("No canvas to read the picture with.");
+      }
+      context.drawImage(bitmap, 0, 0);
+      const { data } = context.getImageData(0, 0, width, height);
+      const lum = (x: number, y: number) => {
+        const at = (y * width + x) * 4;
+        return Math.round(
+          0.2126 * (data[at] ?? 0) +
+            0.7152 * (data[at + 1] ?? 0) +
+            0.0722 * (data[at + 2] ?? 0)
+        );
+      };
+      const ratio = width / across;
+      // Inside the card, well clear of its edge: the ground, and the rule's rows by their ink.
+      const inside = width - 1;
+      const ground = lum(inside, 0);
+      const ruleRows = Array.from({ length: height }, (_, y) => y).filter(
+        (y) => lum(inside, y) < ground - 2
+      );
+      // The edge's columns: darker than the ground in the clip's first row, clear of the rule.
+      const edgeColumns = Array.from({ length: width }, (_, x) => x).filter(
+        (x) => x >= Math.floor(4 * ratio) - 1 && lum(x, 0) < ground - 2
+      );
+      return {
+        ground,
+        rows: ruleRows.map((y) => ({
+          rule: lum(inside, y),
+          pixels: Array.from({ length: width }, (_, x) => lum(x, y)),
+        })),
+        edge: edgeColumns.map((x) => ({ x, ink: lum(x, 0) })),
+      };
+    },
+    { png: shot.toString("base64"), across: clip.width }
+  );
+};
+
+for (const { ratio, zoom } of [
+  { ratio: 1, zoom: 1 },
+  { ratio: 1.25, zoom: 1 },
+  { ratio: 1.5, zoom: 1 },
+  { ratio: 2, zoom: 1 },
+  { ratio: 1, zoom: 1.25 },
+  { ratio: 1, zoom: 1.5 },
+]) {
+  test(`at a pixel ratio of ${ratio} and a zoom of ${zoom * 100}%, where the bar's rule meets the card's edge is never darker than both lines nor a gap`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      deviceScaleFactor: ratio,
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: "reduce",
+    });
+    const page = await context.newPage();
+    await openExample(page, "app-shell-01", "basic");
+    if (zoom !== 1) {
+      await page.evaluate((scale) => {
+        document.documentElement.style.zoom = String(scale);
+      }, zoom);
+    }
+    const drawn = await meeting(page);
+    expect(drawn.rows.length).toBeGreaterThan(0);
+    expect(drawn.edge.length).toBeGreaterThan(0);
+    const edgeInk = Math.min(...drawn.edge.map(({ ink }) => ink));
+    const lastEdge = Math.max(...drawn.edge.map(({ x }) => x));
+    for (const { rule, pixels } of drawn.rows) {
+      // On the edge's columns the meeting is never darker than both the edge and the rule.
+      for (const { x } of drawn.edge) {
+        expect(pixels[x] ?? 0).toBeGreaterThanOrEqual(
+          Math.min(edgeInk, rule) - 3
+        );
+      }
+      // Inside the edge the rule runs on with no pixel of the ground between them.
+      for (const value of pixels.slice(lastEdge + 1)) {
+        expect(value).toBeLessThanOrEqual(rule + 3);
+      }
+    }
+    await context.close();
+  });
+}
 
 test("the sidebar is a named landmark with the fold in its head, beside the main page, which holds the bar", async ({
   page,

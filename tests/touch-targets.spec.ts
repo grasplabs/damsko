@@ -317,6 +317,37 @@ const inThePage = (): string[] => {
   const controls = `${reaching}, ${fields}`;
   const out: string[] = [];
 
+  // Scrolled out of a scroller's view (a log's earlier rows): nothing presses it where its box is.
+  // Each axis is cut only where its overflow is not visible; a fixed box is laid out against the
+  // window, so nothing round it past there cuts it.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
+  const scrolledAway = (element: Element) => {
+    const rect = element.getBoundingClientRect();
+    if (getComputedStyle(element).position === "fixed") {
+      return false;
+    }
+    for (
+      let around = element.parentElement;
+      around !== null;
+      around = around.parentElement
+    ) {
+      const { overflowX, overflowY, position } = getComputedStyle(around);
+      const view = around.getBoundingClientRect();
+      const acrossCut =
+        overflowX !== "visible" &&
+        (rect.right <= view.left || rect.left >= view.right);
+      const downCut =
+        overflowY !== "visible" &&
+        (rect.bottom <= view.top || rect.top >= view.bottom);
+      if (acrossCut || downCut) {
+        return true;
+      }
+      if (position === "fixed") {
+        return false;
+      }
+    }
+    return false;
+  };
   // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page, so it carries its own helpers
   const usable = (element: Element) => {
     const style = getComputedStyle(element);
@@ -670,6 +701,7 @@ const inThePage = (): string[] => {
           .filter(
             (other) =>
               other !== control &&
+              !scrolledAway(other) &&
               !other.contains(control) &&
               !control.contains(other)
           )

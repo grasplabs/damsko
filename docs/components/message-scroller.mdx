@@ -45,9 +45,18 @@ A log that follows its end (`autoScroll`) holds the row being read too, once the
   label="Loading earlier messages in a log that follows its end"
 />
 
+What is being read stays put while it is read back: opening or closing an answer's steps moves nothing above them, in the turn cut at the top as in any other, and earlier turns that come in taller than the browser guessed leave the turn being read where it was.
+
+A row that stands beside what is read, such as a day line or a way to earlier messages, takes `aside`: the log never holds it, so earlier turns that come in under a day line it keeps leave the turn being read where it was, not the day line. It is laid out always, at its own size.
+
+<Stage
+  path="message-scroller/reading-back"
+  label="Reading back through turns of every height"
+/>
+
 ## A long conversation
 
-Every row is drawn; the browser skips the ones out of view.
+Every row is drawn; the browser skips the ones out of view, but for an `aside` row, which is laid out always.
 
 <Stage path="message-scroller/long" label="A long conversation" />
 
@@ -148,6 +157,12 @@ With `loading`, the log is busy and says so once; draw placeholder rows meanwhil
         "Goes back to the end, follows again, and gives the log the focus.",
     },
     {
+      group: "Following",
+      key: "Reading back",
+      value:
+        "Scrolled up, the row being read stays where it stands as rows above it open, close or come in at their own height. An `aside` row (a day line, a way to earlier messages) is never the one held, nor the one the browser keeps in place.",
+    },
+    {
       group: "Anchoring",
       key: "A sent turn",
       value:
@@ -163,7 +178,7 @@ With `loading`, the log is busy and says so once; draw placeholder rows meanwhil
       group: "Long conversations",
       key: "Drawing",
       value:
-        "Every row, with `content-visibility: auto`: the browser skips the ones out of view.",
+        "Every row but an `aside` one, with `content-visibility: auto`: the browser skips the ones out of view. An `aside` row is laid out always, at its own size.",
     },
     {
       group: "Scrolling",
