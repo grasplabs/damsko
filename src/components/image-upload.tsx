@@ -192,7 +192,11 @@ const styles = stylex.create({
     fontWeight: font.weightMedium,
     lineHeight: 1,
     // Out of use, it looks it before the script runs, round the browser's own input, as after.
-    cursor: { default: "pointer", ":disabled": "not-allowed" },
+    cursor: {
+      default: "pointer",
+      ":disabled": "not-allowed",
+      ":has(> input:disabled)": "not-allowed",
+    },
     opacity: {
       default: 1,
       ":disabled": sizes.opacityDisabled,
@@ -537,6 +541,20 @@ const usePicture = (
     commit(null, null);
   };
 
+  // Its form put back as it came: a preview being read is dropped, a save on its way stopped, and
+  // what was said goes. A picture not yet saved leaves the well; without `onUpload` the well holds
+  // its first picture again, as the form's own input does.
+  const reset = () => {
+    picked.current += 1;
+    running.current?.abort();
+    running.current = null;
+    setPending(null);
+    setSaid("");
+    if (!onUpload && kept !== defaultValue) {
+      commit(defaultValue, null);
+    }
+  };
+
   useEffect(
     () => () => {
       picked.current += 1;
@@ -557,7 +575,7 @@ const usePicture = (
         }
       : undefined;
 
-  return { kept, pending, said, setSaid, pick, remove, retry };
+  return { kept, pending, said, setSaid, pick, remove, retry, reset };
 };
 
 /** What the tooltip says: how to change it and its limits, or that the save failed. */
@@ -735,10 +753,8 @@ export const ImageUpload = ({
   ...picture
 }: ImageUploadProps) => {
   const words = useI18n().imageUpload;
-  const { kept, pending, said, setSaid, pick, remove, retry } = usePicture(
-    picture,
-    words
-  );
+  const { kept, pending, said, setSaid, pick, remove, retry, reset } =
+    usePicture(picture, words);
   const [error, setError] = useState("");
   // oxlint-disable-next-line react/hook-use-state -- a controller made once, never replaced
   const [files] = useState(createFileInputController);
@@ -765,6 +781,11 @@ export const ImageUpload = ({
   const status: Status = pending?.status ?? "idle";
 
   const change = (next: File[], details: FileInputValueChangeDetails) => {
+    if (details.reason === "reset") {
+      setError("");
+      reset();
+      return;
+    }
     const file = details.added[0] ?? next[0];
     if (file === undefined) {
       return;
