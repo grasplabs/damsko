@@ -37,6 +37,29 @@ const wheelUp = async (page: Page, log: Locator, by: number) => {
     .toBe(true);
 };
 
+/**
+ * Lets go of the end with a key up (any engine's), and waits until the key's scroll has landed. The
+ * browser scrolls a moment after the key, gliding: a scroll a spec sets before the glide has stopped
+ * is carried on by the rest of it, and so is the follower's hold while rows come in.
+ */
+const keyUp = async (page: Page, log: Locator) => {
+  const from = await topOf(log);
+  await log.focus();
+  await page.keyboard.press("PageUp");
+  await expect(
+    page.getByRole("button", { name: /Jump to latest/u })
+  ).toBeVisible();
+  let was = from;
+  await expect
+    .poll(async () => {
+      const now = await topOf(log);
+      const still = now < from && now === was;
+      was = now;
+      return still;
+    })
+    .toBe(true);
+};
+
 test("it starts at the end and follows the answer as it grows", async ({
   page,
 }) => {
@@ -599,21 +622,7 @@ type Standing =
  * waits until it has settled (`settled`).
  */
 const standAt = async (page: Page, log: Locator, where: Standing) => {
-  await log.focus();
-  await page.keyboard.press("PageUp");
-  await expect(
-    page.getByRole("button", { name: /Jump to latest/u })
-  ).toBeVisible();
-  // A key's scroll glides in Firefox: the log is stood elsewhere once it has stopped.
-  let was = await topOf(log);
-  await expect
-    .poll(async () => {
-      const now = await topOf(log);
-      const still = now === was;
-      was = now;
-      return still;
-    })
-    .toBe(true);
+  await keyUp(page, log);
   // The row first brought into view, so the browser draws it at its own size (rows out of view
   // stand at its guess, content-visibility), then the log stood exactly, until it stands still.
   await log.evaluate((node, standing) => {
@@ -769,11 +778,7 @@ test("at the very top, the row held taken out of the log, the next earlier turns
   const log = theLog(page);
   await expect(log.getByText(/^Turn 39:/u)).toBeAttached();
   // Let go of the end, then stand at the very top.
-  await log.focus();
-  await page.keyboard.press("PageUp");
-  await expect(
-    page.getByRole("button", { name: /Jump to latest/u })
-  ).toBeVisible();
+  await keyUp(page, log);
   await log.evaluate((node) => {
     node.scrollTop = 0;
   });
@@ -808,15 +813,12 @@ test("reading back, the row held hidden where it stands, the next earlier turns 
   await expect(log.getByText(/^Turn 39:/u)).toBeAttached();
   // Let go of the end, then stand near the top, the first row cut by the
   // log's edge.
-  await log.focus();
-  await page.keyboard.press("PageUp");
-  await expect(
-    page.getByRole("button", { name: /Jump to latest/u })
-  ).toBeVisible();
+  await keyUp(page, log);
   await log.evaluate((node) => {
     node.scrollTop = 30;
   });
   await settled(log);
+  expect(await topOf(log)).toBe(30);
   // The row the follower holds, Turn 0, hidden where it stands: it has no
   // place left to hold.
   await log.evaluate((node) => {
