@@ -112,7 +112,7 @@ Before the data, `loading` keeps every row's boxes: each part given empty waits 
 
 ## So many tiles a row
 
-`columns` (2, 3 or 4) stands at most so many tiles a row: so many wherever the grid's own width holds them at the tile's least width, fewer where it doesn't. Seven places three a row stand three, three and one. It goes by the grid's width, not the window's, so in a narrow panel on a wide screen the tiles keep their width and stand fewer a row.
+`columns` (2, 3 or 4) stands at most so many tiles a row: so many wherever the grid's own width holds them at the tile's least width, fewer where it doesn't. Seven places three a row stand three, three and one. It goes by the grid's own width, not the window's, so in a narrow panel on a wide screen the tiles keep their width and stand fewer a row. The grid's own columns do this (`auto-fill`, each column at least the wider of the tile's width and the grid's width shared out), so it needs no container query and no box round the grid.
 
 <Stage path="item/columns" label="So many tiles a row" />
 
