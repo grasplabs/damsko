@@ -52,8 +52,8 @@ import type { LayoutStyle } from "../lib/utils";
 import { iconVars, motionVars } from "../lib/vars.stylex";
 import { useFieldControl } from "./field";
 import {
-  NativeFileInput,
   fieldWiringOf,
+  nativeInputOf,
   joined,
   outOfUse,
   useHandover,
@@ -597,14 +597,16 @@ const Well = ({ mounted, native, look, tip, control, onOpen }: WellProps) => {
         {...stylex.props(styles.well, onGround(look) && styles.wellContain)}
       >
         <Inside {...look} />
-        <NativeFileInput
-          native={native}
-          slot="image-upload-input"
-          wiring={control.wiring}
-          aria-label={control.label}
-          name={control.name}
-          accept={control.accept}
-          disabled={control.disabled}
+        <input
+          ref={native}
+          {...nativeInputOf({
+            slot: "image-upload-input",
+            wiring: control.wiring,
+            "aria-label": control.label,
+            name: control.name,
+            accept: control.accept,
+            disabled: control.disabled,
+          })}
         />
       </span>
     );

@@ -299,6 +299,91 @@ for (const { label, error } of inFields) {
   });
 }
 
+/**
+ * The body the form-script example's form posts, caught: the page is answered first, then `body`
+ * settles.
+ */
+const sentFrom = async (page: Page) => {
+  const sent = Promise.withResolvers<string>();
+  await page.route("**/examples/file-upload/sent", async (route) => {
+    const body = route.request().postDataBuffer()?.toString("latin1") ?? "";
+    await route.fulfill({ body: "Sent", contentType: "text/plain" });
+    sent.resolve(body);
+  });
+  return { body: sent.promise };
+};
+
+/** Each file part a multipart body holds, as "<its name> <its file's name>", in order. */
+const partsOf = (body: string) =>
+  [
+    ...body.matchAll(
+      /Content-Disposition: form-data; name="(?<name>[^"]*)"; filename="(?<file>[^"]*)"/gu
+    ),
+  ].map((part) => `${part.groups?.name ?? ""} ${part.groups?.file ?? ""}`);
+
+test("once the script runs, a form sends each chosen file once under its Field's name, and nothing from an upload that sends its own", async ({
+  page,
+}) => {
+  await openExample(page, "file-upload", "form-script");
+  const form = page.locator("form");
+  // What the form sends, read from the form's data set as the browser builds it when the form goes
+  // (an intercepted request carries no body once its files are ones the page set), the page kept.
+  await form.evaluate((each: HTMLFormElement) => {
+    each.addEventListener("submit", (event) => {
+      event.preventDefault();
+      each.dataset.sent = JSON.stringify(
+        [...new FormData(each).entries()].flatMap(([name, value]) =>
+          value instanceof File ? [`${name} ${value.name}`] : []
+        )
+      );
+    });
+  });
+  // Required and empty: the form does not go.
+  expect(
+    await form.evaluate((each: HTMLFormElement) => each.checkValidity())
+  ).toBe(false);
+  const [contracts, cover, attachments] = [
+    page.getByRole("button", { name: "Contracts Choose files" }),
+    page.getByRole("button", { name: "Cover letter Choose files" }),
+    page.getByRole("button", { name: "Attachments Choose files" }),
+  ];
+  for (const [button, files] of [
+    [
+      contracts,
+      [
+        file("signed.pdf", "application/pdf", 1200),
+        file("annex.pdf", "application/pdf", 1200),
+      ],
+    ],
+    [cover, [file("letter.pdf", "application/pdf", 1200)]],
+    [attachments, [file("notes.pdf", "application/pdf", 1200)]],
+  ] as const) {
+    // One picker at a time, in order.
+    // oxlint-disable-next-line no-await-in-loop -- one picker at a time
+    const chooser = await pickerFrom(page, async () => {
+      await button.click();
+    });
+    // oxlint-disable-next-line no-await-in-loop -- one picker at a time
+    await chooser.setFiles([...files]);
+  }
+  // The upload that sends its own has sent it.
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "notes.pdf" })
+  ).toContainText("uploaded");
+  expect(
+    await form.evaluate((each: HTMLFormElement) => each.checkValidity())
+  ).toBe(true);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(form).toHaveAttribute("data-sent");
+  expect(
+    JSON.parse((await form.getAttribute("data-sent")) ?? "")
+  ).toStrictEqual([
+    "contracts signed.pdf",
+    "contracts annex.pdf",
+    "cover letter.pdf",
+  ]);
+});
+
 test.describe("before the script runs", () => {
   // The page as a browser shows it with no script: the browser's own input is the control.
   test.use({ javaScriptEnabled: false });
@@ -381,11 +466,7 @@ test.describe("before the script runs", () => {
   test("a form sends each chosen file once, under its Field's name, and a required upload holds it until a file is chosen", async ({
     page,
   }) => {
-    const sent = Promise.withResolvers<string>();
-    await page.route("**/examples/file-upload/sent", async (route) => {
-      sent.resolve(route.request().postDataBuffer()?.toString("latin1") ?? "");
-      await route.fulfill({ body: "Sent", contentType: "text/plain" });
-    });
+    const sent = await sentFrom(page);
     await page.goto(
       new URL("/examples/file-upload/form-script", process.env.BASE_URL).href
     );
@@ -413,13 +494,7 @@ test.describe("before the script runs", () => {
       )
     ).toBe(true);
     await page.getByRole("button", { name: "Send" }).click();
-    const body = await sent.promise;
-    const parts = [
-      ...body.matchAll(
-        /Content-Disposition: form-data; name="(?<name>[^"]*)"; filename="(?<file>[^"]*)"/gu
-      ),
-    ].map((part) => `${part.groups?.name ?? ""} ${part.groups?.file ?? ""}`);
-    expect(parts).toStrictEqual([
+    expect(partsOf(await sent.body)).toStrictEqual([
       "contracts signed.pdf",
       "contracts annex.pdf",
       "cover letter.pdf",

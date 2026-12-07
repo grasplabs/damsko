@@ -58,8 +58,8 @@ import { iconVars, motionVars } from "../lib/vars.stylex";
 import { Button } from "./button";
 import { useFieldControl } from "./field";
 import {
-  NativeFileInput,
   fieldWiringOf,
+  nativeInputOf,
   outOfUse,
   useHandover,
 } from "./file-upload-handover";
@@ -812,16 +812,18 @@ export const FileUpload = ({
   // Its limits describe Choose files, and the browser's own input before it.
   const limitsId = hasLimits ? descriptionId : undefined;
   const fallback = mounted ? null : (
-    <NativeFileInput
-      native={native}
-      slot="file-upload-input"
-      wiring={fieldWiringOf({ field, describedBy: limitsId })}
-      aria-label={words.select}
-      name={onUpload ? undefined : sentAs}
-      accept={accept}
-      multiple={multiple}
-      required={required}
-      disabled={off}
+    <input
+      ref={native}
+      {...nativeInputOf({
+        slot: "file-upload-input",
+        wiring: fieldWiringOf({ field, describedBy: limitsId }),
+        "aria-label": words.select,
+        name: onUpload ? undefined : sentAs,
+        accept,
+        multiple,
+        required,
+        disabled: off,
+      })}
     />
   );
   const trigger = (icon: boolean) => (

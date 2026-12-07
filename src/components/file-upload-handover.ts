@@ -63,11 +63,11 @@ export const fieldWiringOf = ({
 };
 
 /**
- * The browser's own file input, until the script runs: the control then, unseen over what it
- * stands in for, wired to its Field as the live control is after.
+ * The props of the browser's own file input, until the script runs: the control then, unseen over
+ * what it stands in for, wired to its Field as the live control is after. Each upload draws it as
+ * `<input ref={native} {...nativeInputOf(…)} />`.
  */
-export const NativeFileInput = ({
-  native,
+export const nativeInputOf = ({
   slot,
   wiring,
   "aria-label": label,
@@ -77,7 +77,6 @@ export const NativeFileInput = ({
   required,
   disabled,
 }: {
-  native: RefObject<HTMLInputElement | null>;
   /** Its `data-slot`, its upload's. */
   slot: string;
   /** Its Field's wiring (fieldWiringOf). */
@@ -90,21 +89,18 @@ export const NativeFileInput = ({
   multiple?: boolean;
   required?: boolean;
   disabled: boolean;
-}) => (
-  <input
-    ref={native}
-    {...wiring}
-    data-slot={slot}
-    type="file"
-    name={name}
-    accept={typeof accept === "string" ? accept : accept?.join(",")}
-    multiple={multiple}
-    required={required}
-    disabled={disabled}
-    aria-label={label}
-    {...stylex.props(styles.native)}
-  />
-);
+}) => ({
+  ...wiring,
+  "data-slot": slot,
+  type: "file",
+  name,
+  accept: typeof accept === "string" ? accept : accept?.join(","),
+  multiple,
+  required,
+  disabled,
+  "aria-label": label,
+  ...stylex.props(styles.native),
+});
 
 /**
  * Whether the page runs its script: false as the server draws it, true from then on. `native` is
