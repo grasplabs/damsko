@@ -723,3 +723,111 @@ for (const [done, action] of [
     await expect(table).toHaveAttribute("tabindex", "-1");
   });
 }
+
+/** Gives the actions-script example its rows, the rows with actions, links and checkboxes. */
+const arrange = async (
+  page: Page,
+  setup: {
+    rows: string[];
+    owned: string[];
+    links?: boolean;
+    selectable?: boolean;
+  }
+) => {
+  await openExample(page, "data-table", "actions-script");
+  await page.evaluate((next) => {
+    window.dataTableActionsScript?.set(next);
+  }, setup);
+  const table = page.getByRole("table", { name: "Reports" });
+  await expect(table.locator("tbody tr")).toHaveCount(setup.rows.length);
+  await expect(
+    table.getByRole("button", { name: /^Actions for/u })
+  ).toHaveCount(setup.owned.length);
+  return table;
+};
+
+test("a report handed over keeps its row, and the row's own link takes focus", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1"],
+    links: true,
+  });
+  await actOnRow(page, "Quarterly summary", "Hand over");
+  await expect(
+    table.getByRole("button", { name: /^Actions for/u })
+  ).toHaveCount(0);
+  await expect(
+    table.getByRole("link", { name: "Quarterly summary" })
+  ).toBeFocused();
+});
+
+test("a report archived passes the next row, which has nothing to do, for the menu of the row after", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1", "r3"],
+  });
+  await actOnRow(page, "Quarterly summary", "Archive");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(
+    table.getByRole("button", { name: "Actions for Team survey results" })
+  ).toBeFocused();
+});
+
+test("in a table that chooses rows, a report archived gives focus to the next row's checkbox before the head's", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1", "r2", "r3", "r4"],
+    owned: ["r1"],
+    selectable: true,
+  });
+  await actOnRow(page, "Quarterly summary", "Archive");
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(
+    table.locator("tbody tr").first().getByRole("checkbox")
+  ).toBeFocused();
+});
+
+test("archived, the only row of a table that chooses rows gives focus to the table, not to the head's checkbox out of use, and the table's own ring shows", async ({
+  page,
+}) => {
+  const table = await arrange(page, {
+    rows: ["r1"],
+    owned: ["r1"],
+    selectable: true,
+  });
+  await actOnRow(page, "Quarterly summary", "Archive");
+  await expect(table.locator("thead").getByRole("checkbox")).toBeDisabled();
+  await expect(table).toBeFocused();
+  // The table's box's ring, not the browser's own line round the table.
+  await expect(table).toHaveCSS("outline-style", "none");
+  await expect(page.locator("[data-slot=table-focus-ring]")).toHaveCSS(
+    "outline-style",
+    "solid"
+  );
+});
+
+test("a row's action that changes nothing leaves focus where the keyboard takes it next", async ({
+  page,
+}) => {
+  const setup = { rows: ["r1", "r2", "r3", "r4"], owned: ["r1", "r3"] };
+  const table = await arrange(page, setup);
+  await actOnRow(page, "Quarterly summary", "Rename");
+  await expect(
+    table.getByRole("button", { name: "Actions for Quarterly summary" })
+  ).toBeFocused();
+  const next = table.getByRole("button", {
+    name: "Actions for Team survey results",
+  });
+  await next.focus();
+  // The table draws again (the page hands it the same), and focus stays where it is.
+  await page.evaluate((same) => {
+    window.dataTableActionsScript?.set(same);
+  }, setup);
+  await expect(table.locator("tbody tr")).toHaveCount(4);
+  await expect(next).toBeFocused();
+});
