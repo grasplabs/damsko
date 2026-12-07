@@ -329,6 +329,115 @@ test.describe("before the script runs", () => {
       page.locator("[data-slot=file-upload-input]").nth(inFields.length)
     ).toBeDisabled();
   });
+
+  for (const [index, way] of [
+    "its Field",
+    "a disabled fieldset",
+    "its own disabled",
+    "its Field over its own disabled={false}",
+  ].entries()) {
+    test(`out of use by ${way}, the browser's own input and Choose files are out of use, and look it`, async ({
+      page,
+    }) => {
+      await page.goto(
+        new URL("/examples/file-upload/disabled-script", process.env.BASE_URL)
+          .href
+      );
+      // In the example's order: its field, its fieldset, a fieldset disabled later, its first
+      // legend, its own disabled, its field over its own.
+      const upload = page
+        .locator("[data-slot=file-upload]")
+        .nth(index < 2 ? index : index + 2);
+      await expect(
+        upload.locator("[data-slot=file-upload-input]")
+      ).toBeDisabled();
+      const button = upload.locator("button", { hasText: "Choose files" });
+      await expect(button).toBeDisabled();
+      await expect(button).toHaveCSS("cursor", "not-allowed");
+      expect(
+        Number(
+          await button.evaluate((words) => getComputedStyle(words).opacity)
+        )
+      ).toBeLessThan(1);
+    });
+  }
+
+  test("in the first legend of a disabled fieldset, the browser's own input stays in use", async ({
+    page,
+  }) => {
+    await page.goto(
+      new URL("/examples/file-upload/disabled-script", process.env.BASE_URL)
+        .href
+    );
+    const upload = page.locator("[data-slot=file-upload]").nth(3);
+    await expect(upload.locator("[data-slot=file-upload-input]")).toBeEnabled();
+  });
+
+  test("a form sends each chosen file once, under its Field's name, and a required upload holds it until a file is chosen", async ({
+    page,
+  }) => {
+    const sent = Promise.withResolvers<string>();
+    await page.route("**/examples/file-upload/sent", async (route) => {
+      sent.resolve(route.request().postDataBuffer()?.toString("latin1") ?? "");
+      await route.fulfill({ body: "Sent", contentType: "text/plain" });
+    });
+    await page.goto(
+      new URL("/examples/file-upload/form-script", process.env.BASE_URL).href
+    );
+    const [contracts, cover] = [
+      page.locator("[data-slot=file-upload-input]").nth(0),
+      page.locator("[data-slot=file-upload-input]").nth(1),
+    ];
+    // One file at a time where the upload takes one.
+    await expect(contracts).toHaveAttribute("multiple");
+    await expect(cover).not.toHaveAttribute("multiple");
+    // Required and empty: the form does not go.
+    expect(
+      await contracts.evaluate((input: HTMLInputElement) =>
+        input.form?.checkValidity()
+      )
+    ).toBe(false);
+    await contracts.setInputFiles([
+      file("signed.pdf", "application/pdf", 1200),
+      file("annex.pdf", "application/pdf", 1200),
+    ]);
+    await cover.setInputFiles([file("letter.pdf", "application/pdf", 1200)]);
+    expect(
+      await contracts.evaluate((input: HTMLInputElement) =>
+        input.form?.checkValidity()
+      )
+    ).toBe(true);
+    await page.getByRole("button", { name: "Send" }).click();
+    const body = await sent.promise;
+    const parts = [
+      ...body.matchAll(
+        /Content-Disposition: form-data; name="(?<name>[^"]*)"; filename="(?<file>[^"]*)"/gu
+      ),
+    ].map((part) => `${part.groups?.name ?? ""} ${part.groups?.file ?? ""}`);
+    expect(parts).toStrictEqual([
+      "contracts signed.pdf",
+      "contracts annex.pdf",
+      "cover letter.pdf",
+    ]);
+  });
+
+  test("in a Field, an image upload's own input is named by the field's label and described by its words; the label opens its picker", async ({
+    page,
+  }) => {
+    await page.goto(
+      new URL("/examples/image-upload/basic", process.env.BASE_URL).href
+    );
+    const input = page.locator("[data-slot=image-upload-input]");
+    await expect(input).toHaveAccessibleName("Your picture Change picture");
+    await expect(input).toHaveAccessibleDescription(
+      "Shown beside your name to everyone in the workspace."
+    );
+    await expect(input).not.toHaveAttribute("aria-invalid");
+    const chooser = await pickerFrom(page, async () => {
+      await page.getByText("Your picture", { exact: true }).click();
+    });
+    expect(chooser.isMultiple()).toBe(false);
+  });
 });
 
 /** Counts each time the page's file input is clicked, which is how the picker opens. */

@@ -160,6 +160,7 @@
         "@damsko/empty",
         "@damsko/field",
         "@damsko/file-upload",
+        "@damsko/file-upload-handover",
         "@damsko/fonts",
         "@damsko/form",
         "@damsko/heading",
@@ -1391,6 +1392,7 @@
       "registryDependencies": [
         "@damsko/button",
         "@damsko/field",
+        "@damsko/file-upload-handover",
         "@damsko/lib",
         "@damsko/progress",
         "@damsko/spinner"
@@ -1402,11 +1404,6 @@
       },
       "files": [
         {
-          "path": "src/components/file-upload-handover.ts",
-          "type": "registry:file",
-          "target": "~/src/components/file-upload-handover.ts"
-        },
-        {
           "path": "src/components/file-upload.stylex.ts",
           "type": "registry:file",
           "target": "~/src/components/file-upload.stylex.ts"
@@ -1415,6 +1412,29 @@
           "path": "src/components/file-upload.tsx",
           "type": "registry:file",
           "target": "~/src/components/file-upload.tsx"
+        }
+      ]
+    },
+    {
+      "name": "file-upload-handover",
+      "type": "registry:ui",
+      "title": "File upload handover",
+      "description": "File upload handover",
+      "dependencies": [
+        "@stylexjs/stylex"
+      ],
+      "registryDependencies": [
+        "@damsko/field"
+      ],
+      "meta": {
+        "version": "0.1.0",
+        "license": "Proprietary, not open source: Damsko's LICENSE (https://github.com/grasplabs/damsko/blob/main/LICENSE). The files stay under it wherever they are installed; only Grasp, its affiliates, its contractors working for Grasp, and partners Grasp has authorised in writing may use them."
+      },
+      "files": [
+        {
+          "path": "src/components/file-upload-handover.tsx",
+          "type": "registry:file",
+          "target": "~/src/components/file-upload-handover.tsx"
         }
       ]
     },
@@ -1675,6 +1695,7 @@
       "registryDependencies": [
         "@damsko/field",
         "@damsko/file-upload",
+        "@damsko/file-upload-handover",
         "@damsko/lib",
         "@damsko/spinner",
         "@damsko/tooltip"

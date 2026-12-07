@@ -51,7 +51,13 @@ import { className } from "../lib/utils";
 import type { LayoutStyle } from "../lib/utils";
 import { iconVars, motionVars } from "../lib/vars.stylex";
 import { useFieldControl } from "./field";
-import { useHandover } from "./file-upload-handover";
+import {
+  NativeFileInput,
+  fieldWiringOf,
+  joined,
+  outOfUse,
+  useHandover,
+} from "./file-upload-handover";
 import { wellMarker } from "./file-upload.stylex";
 import { Spinner } from "./spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip";
@@ -248,16 +254,6 @@ const styles = stylex.create({
     display: "grid",
     placeItems: "center",
     pointerEvents: "none",
-  },
-  // Without script: the browser's own file input, unseen over the whole well.
-  native: {
-    position: "absolute",
-    zIndex: 1,
-    inset: 0,
-    width: "100%",
-    height: "100%",
-    opacity: 0,
-    cursor: "pointer",
   },
   // The small round buttons on the well: remove at its corner, Try again over it.
   mark: {
@@ -567,10 +563,6 @@ const tipFor = (
     ? words.retryTip
     : [words.how, description].filter(Boolean).join(" ");
 
-/** Ids joined for aria-describedby, or nothing. */
-const joined = (ids: (string | undefined)[]) =>
-  ids.filter(Boolean).join(" ") || undefined;
-
 interface WellProps {
   mounted: boolean;
   /** The browser's own input, while it is drawn. */
@@ -584,12 +576,11 @@ interface WellProps {
   };
   tip: string;
   control: {
-    id?: string;
+    wiring: ReturnType<typeof fieldWiringOf>;
     label: string;
-    describedBy?: string;
     name?: string;
     accept: string | readonly string[];
-    disabled?: boolean;
+    disabled: boolean;
   };
   onOpen: () => void;
 }
@@ -606,20 +597,14 @@ const Well = ({ mounted, native, look, tip, control, onOpen }: WellProps) => {
         {...stylex.props(styles.well, onGround(look) && styles.wellContain)}
       >
         <Inside {...look} />
-        <input
-          ref={native}
-          id={control.id}
-          data-slot="image-upload-input"
-          type="file"
-          name={control.name}
-          accept={
-            typeof control.accept === "string"
-              ? control.accept
-              : control.accept.join(",")
-          }
-          disabled={control.disabled}
+        <NativeFileInput
+          native={native}
+          slot="image-upload-input"
+          wiring={control.wiring}
           aria-label={control.label}
-          {...stylex.props(styles.native)}
+          name={control.name}
+          accept={control.accept}
+          disabled={control.disabled}
         />
       </span>
     );
@@ -628,11 +613,10 @@ const Well = ({ mounted, native, look, tip, control, onOpen }: WellProps) => {
     <Tooltip>
       <TooltipTrigger asChild>
         <button
-          id={control.id}
+          {...control.wiring}
           type="button"
           disabled={control.disabled}
           aria-label={control.label}
-          aria-describedby={control.describedBy}
           aria-busy={look.status === "saving" ? true : undefined}
           data-slot="image-upload-button"
           onClick={onOpen}
@@ -693,7 +677,10 @@ const Marks = ({
   </>
 );
 
-/** The well's wiring: its own, or the Field's round it, and its name from what a press does. */
+/**
+ * The well's wiring: the Field's round it (its own id and words first), its error, and its name from
+ * what a press does.
+ */
 const controlOf = ({
   field,
   id,
@@ -710,12 +697,17 @@ const controlOf = ({
   words: Words;
   describedBy: string | undefined;
   errorId: string | undefined;
-}) => ({
-  id: id ?? field?.id,
-  // Its own name says what a press does: add a picture, or change the one there.
-  label: label ?? (shown === null ? words.add : words.change),
-  describedBy: joined([describedBy ?? field?.["aria-describedby"], errorId]),
-});
+}) => {
+  const wiring = fieldWiringOf({ field, id, describedBy });
+  return {
+    wiring: {
+      ...wiring,
+      "aria-describedby": joined([wiring["aria-describedby"], errorId]),
+    },
+    // Its own name says what a press does: add a picture, or change the one there.
+    label: label ?? (shown === null ? words.add : words.change),
+  };
+};
 
 /** A picture in a form, the well itself the control: click or drop to change it. */
 export const ImageUpload = ({
@@ -753,7 +745,7 @@ export const ImageUpload = ({
   // Inside a Field: its id (the label's `for`), its description, its name and whether it is out of use.
   const field = useFieldControl();
   const sentAs = name ?? field?.name;
-  const off = disabled ?? field?.disabled;
+  const off = outOfUse(disabled, field);
 
   const shown = pending?.preview ?? kept;
   const status: Status = pending?.status ?? "idle";
@@ -783,7 +775,7 @@ export const ImageUpload = ({
     setError(line);
     setSaid(line);
   };
-  const removable = shown !== null && off !== true;
+  const removable = shown !== null && !off;
   const wiring = controlOf({
     field,
     id,
@@ -804,7 +796,9 @@ export const ImageUpload = ({
       <FileInput
         accept={accept}
         maxSize={maxFileSize}
-        name={mounted ? sentAs : undefined}
+        // Until the script runs, the browser's own input alone carries the name. An empty name, not
+        // none: with none, File Input takes its Field's, and its own input would be sent too.
+        name={mounted ? sentAs : ""}
         disabled={off}
         controller={files}
         onValueChange={change}
