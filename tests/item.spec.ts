@@ -583,3 +583,100 @@ test("a form stands in a row's actions: its choice and its button are their own 
       .filter({ has: page.getByRole("form", { name: "Release to Stable" }) })
   ).toContainText("Version 4.1");
 });
+
+/** How many tiles stand in each row of a grid, read from where each tile's top is. */
+const tilesPerRow = async (grid: Locator): Promise<number[]> =>
+  await grid.evaluate((list) => {
+    const rows = new Map<number, number>();
+    for (const tile of list.querySelectorAll(":scope > li")) {
+      const top = Math.round(tile.getBoundingClientRect().top);
+      rows.set(top, (rows.get(top) ?? 0) + 1);
+    }
+    return [...rows.values()];
+  });
+
+test("a grid with columns stands so many tiles a row from a small window up, and as many as fit on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openExample(page, "item", "columns");
+  const grid = page.getByRole("list", { name: "Where your files are" });
+  // Seven places, three a row: three, three and one, at a wide window and at the small one.
+  expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 1]);
+  await page.setViewportSize({ width: 640, height: 800 });
+  expect(await tilesPerRow(grid)).toStrictEqual([3, 3, 1]);
+  // On a phone the tiles keep their least width: one a row.
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await tilesPerRow(grid)).toStrictEqual([1, 1, 1, 1, 1, 1, 1]);
+});
+
+test("a row marked done has the success edge and a glow, and its title says so; pressing it again takes both away", async ({
+  page,
+}) => {
+  await openExample(page, "item", "done");
+  /**
+   * Whether the row's edge (a hairline ring) is in the success colour and its glow round it,
+   * each colour as this engine writes it, read from a probe.
+   */
+  const looks = async (name: RegExp) =>
+    await page.getByRole("button", { name }).evaluate((press) => {
+      const [success = "", glow = ""] = ["success", "success-glow"].map(
+        (token) => {
+          const probe = document.createElement("div");
+          probe.style.color = `var(--damsko-${token})`;
+          document.body.append(probe);
+          const { color } = getComputedStyle(probe);
+          probe.remove();
+          return color;
+        }
+      );
+      const row = press.closest<HTMLElement>("[data-slot=item]") ?? press;
+      const { boxShadow } = getComputedStyle(row);
+      return {
+        edge: boxShadow.includes(success),
+        glow: boxShadow.includes(glow),
+      };
+    });
+  await expect(
+    page.getByRole("button", { name: "Slack (in use)" })
+  ).toBeVisible();
+  expect(await looks(/^Slack/u)).toStrictEqual({ edge: true, glow: true });
+  expect(await looks(/^Notion/u)).toStrictEqual({ edge: false, glow: false });
+  await page.getByRole("button", { name: "Notion", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Notion (in use)" })
+  ).toBeVisible();
+  expect(await looks(/^Notion/u)).toStrictEqual({ edge: true, glow: true });
+  await page.getByRole("button", { name: "Slack (in use)" }).click();
+  await expect(
+    page.getByRole("button", { name: "Slack", exact: true })
+  ).toBeVisible();
+  expect(await looks(/^Slack/u)).toStrictEqual({ edge: false, glow: false });
+});
+
+test("an outlined row keeps its solid fill under the pointer: the hover tint lies over it, nothing behind shows through", async ({
+  page,
+}) => {
+  await openExample(page, "item", "grid", { theme: "dark" });
+  const slack = page.getByRole("link", { name: /^Slack/u });
+  await slack.hover();
+  const fill = async () =>
+    await slack.evaluate((link) => {
+      const row = link.closest<HTMLElement>("[data-slot=item]") ?? link;
+      const style = getComputedStyle(row);
+      // Drawn on a canvas, the colour's alpha is read the same way in every engine.
+      const canvas = document.createElement("canvas").getContext("2d");
+      if (canvas === null) {
+        return { solid: false, tinted: false };
+      }
+      canvas.fillStyle = style.backgroundColor;
+      canvas.fillRect(0, 0, 1, 1);
+      const alpha = canvas.getImageData(0, 0, 1, 1).data.at(3);
+      return {
+        solid: alpha === 255,
+        tinted: style.backgroundImage.includes("gradient"),
+      };
+    });
+  // Read once the tint has come in.
+  await expect.poll(fill).toStrictEqual({ solid: true, tinted: true });
+});

@@ -110,6 +110,18 @@ Before the data, `loading` keeps every row's boxes: each part given empty waits 
 
 <Stage path="item/grid" label="As tiles" />
 
+## So many tiles a row
+
+`columns` (2, 3 or 4) stands so many tiles a row from a small window up, whatever their room: seven places three a row stand three, three and one. On a phone the tiles keep their least width, as many a row as fit.
+
+<Stage path="item/columns" label="So many tiles a row" />
+
+## Done
+
+`done` marks a choice taken or a thing done: its edge in the success colour, with a soft glow round it. The glow is not read out, so say it in the title too, in words hidden from view: here "(in use)" after the tool's name.
+
+<Stage path="item/done" live label="Done" />
+
 ## Sizes
 
 16px of room by default, 12px above and below in a dense list.
@@ -230,14 +242,21 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     {
       group: "Colour",
       key: "Link, default or muted",
-      note: "under a pointer, pressed",
+      note: "under a pointer, pressed; on a muted row laid over its own fill",
       tokens: ["accent", "accent-active"],
     },
     {
       group: "Colour",
       key: "Link, outline",
-      note: "under a pointer, pressed",
+      note: "under a pointer, pressed; laid over its own fill, so nothing behind the row shows through",
       tokens: ["control-hover", "control-active"],
+    },
+    {
+      group: "Colour",
+      key: "Done",
+      value: "Its edge, a hairline ring and a {space-4} glow round it",
+      note: "forced colours: a {ring-width} line",
+      tokens: ["success", "success-glow"],
     },
     {
       group: "Colour",
@@ -245,6 +264,12 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
       value: "{ring-width}, {ring-offset} out",
       note: "on a link",
       tokens: ["ring"],
+    },
+    {
+      group: "Group",
+      key: "Tiles",
+      value: "{space-3} apart, each at least {item-grid-tile}",
+      note: "`columns`: 2, 3 or 4 a row from the sm breakpoint (40rem) up",
     },
     {
       group: "Group",
@@ -314,6 +339,10 @@ Only a row with a press (`href`, `onClick`, `asChild`) has states: hover, keyboa
     {
       key: "Icon and chevron",
       value: "Hidden from screen readers; the words say it",
+    },
+    {
+      key: "Done",
+      value: "Not said by the row; the title says it in words hidden from view",
     },
     {
       key: "Contrast",
