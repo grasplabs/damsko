@@ -15,7 +15,7 @@ Given `onUpload`, each file is sent as it arrives and shows how far it is; a fai
 
 <Stage path="file-upload/basic" label="Basic usage" />
 
-The dropzone is the place to act: a press anywhere on it opens the picker, and under the pointer its edge deepens; its fill deepens while files are over it. In its line, Choose files is underlined words, as a link in a sentence; the button form (`variant="button"`) keeps a button.
+The dropzone is the place to act: a press anywhere on it opens the picker, and under the pointer its edge deepens; while files are over it a deeper fill is laid over its ground, which stays solid, so nothing behind the dropzone shows through. In its line, Choose files is underlined words, as a link in a sentence; the button form (`variant="button"`) keeps a button.
 
 ## A taller dropzone
 
@@ -63,16 +63,21 @@ Without `onUpload` the files go with the form. With it, they are sent by it, and
     {
       group: "Dropzone",
       key: "Fill",
-      value: "Its ground; the press's fill while files are over it",
+      value:
+        "Its ground, solid in every state; while files are over it the press's fill laid over the ground, so nothing behind the dropzone shows through",
       tokens: ["muted", "accent-active"],
     },
     {
       group: "Dropzone",
       key: "Edge",
       value:
-        "{border-strong}; under the pointer and while files are over it a 1px line",
+        "A 1px line inside it in every state, so it never reaches past its box or is cut off by a parent that clips; under the pointer and while files are over it, deeper",
       note: "a file it will not take: the destructive edge",
-      tokens: ["input-border-hover"],
+      tokens: [
+        "border-strong-color",
+        "input-border-hover",
+        "destructive-border",
+      ],
     },
     {
       group: "Dropzone",
@@ -90,7 +95,7 @@ Without `onUpload` the files go with the form. With it, they are sent by it, and
     {
       key: "Hover",
       value:
-        "The dropzone's edge deepens under the pointer, and its fill and edge while files are over it, {duration-hover}",
+        "The dropzone's edge deepens under the pointer and while files are over it, {duration-hover}; the fill over its ground comes at once",
       note: "pointer only",
       tokens: ["ease"],
     },
