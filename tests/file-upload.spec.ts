@@ -623,32 +623,27 @@ const zoneLook = async (page: Page) =>
   await page.locator("[data-slot=file-input-dropzone]").evaluate((zone) => {
     const probe = document.createElement("div");
     zone.append(probe);
-    const read = (fill: string, edge: string) => {
-      probe.style.backgroundColor = fill;
-      probe.style.boxShadow = edge;
+    const tint =
+      "linear-gradient(var(--damsko-accent-active), var(--damsko-accent-active))";
+    const read = (tinted: boolean, edge: string) => {
+      probe.style.backgroundColor = "var(--damsko-muted)";
+      probe.style.backgroundImage = tinted ? tint : "none";
+      probe.style.boxShadow = `inset 0 0 0 1px var(${edge})`;
       const style = getComputedStyle(probe);
-      return `${style.backgroundColor} | ${style.boxShadow}`;
+      return `${style.backgroundColor} | ${style.backgroundImage} | ${style.boxShadow}`;
     };
     const looks = {
-      rest: read("var(--damsko-muted)", "var(--damsko-border-strong)"),
+      rest: read(false, "--damsko-border-strong-color"),
       // Under a pointer only its edge deepens: its fill stays, and so does its words' contrast.
-      hover: read(
-        "var(--damsko-muted)",
-        "0 0 0 1px var(--damsko-input-border-hover)"
-      ),
-      dragging: read(
-        "var(--damsko-accent-active)",
-        "0 0 0 1px var(--damsko-input-border-hover)"
-      ),
-      // Files it will not take are still files over it: the drag's fill, a red edge.
-      reject: read(
-        "var(--damsko-accent-active)",
-        "var(--damsko-shadow-sm-destructive)"
-      ),
+      hover: read(false, "--damsko-input-border-hover"),
+      // Files over it: the tint over its ground, and the deeper edge.
+      dragging: read(true, "--damsko-input-border-hover"),
+      // Files it will not take are still files over it: the drag's tint, a red edge.
+      reject: read(true, "--damsko-destructive-border"),
     };
     probe.remove();
     const style = getComputedStyle(zone);
-    const now = `${style.backgroundColor} | ${style.boxShadow}`;
+    const now = `${style.backgroundColor} | ${style.backgroundImage} | ${style.boxShadow}`;
     return Object.entries(looks).find(([, look]) => look === now)?.[0] ?? now;
   });
 
@@ -694,6 +689,87 @@ test("under a fine pointer the dropzone's edge deepens; files over it deepen its
   await dragOver(page, "application/pdf");
   await expect.poll(async () => await zoneLook(page)).toBe("dragging");
 });
+
+/**
+ * The dropzone drawn over a striped ground (its upload's own box, as a page's picture or canvas
+ * behind it): what shows inside the zone, clear of its rounded corners, and in a strip two pixels
+ * wide just outside each of its sides.
+ */
+const zoneShots = async (page: Page, stripes: string) => {
+  const zone = page.locator("[data-slot=file-input-dropzone]");
+  const { box, corner } = await zone.evaluate((element, ground) => {
+    const around = element.parentElement;
+    if (around !== null) {
+      around.style.padding = "8px";
+      around.style.backgroundImage = ground;
+    }
+    const { x, y, width, height } = element.getBoundingClientRect();
+    return {
+      box: { x, y, width, height },
+      // Its corner's radius as the page draws it, in pixels.
+      corner: Number(
+        getComputedStyle(element).borderTopLeftRadius.replace("px", "")
+      ),
+    };
+  }, stripes);
+  const shot = async (clip: typeof box) => {
+    const png = await page.screenshot({ clip });
+    return png.toString("base64");
+  };
+  return {
+    inside: await shot({
+      x: box.x + corner,
+      y: box.y + corner,
+      width: box.width - 2 * corner,
+      height: box.height - 2 * corner,
+    }),
+    outside: [
+      await shot({ ...box, y: box.y - 2, height: 2 }),
+      await shot({ ...box, y: box.y + box.height, height: 2 }),
+      await shot({ ...box, x: box.x - 2, width: 2 }),
+      await shot({ ...box, x: box.x + box.width, width: 2 }),
+    ],
+  };
+};
+
+const STRIPES =
+  "repeating-linear-gradient(45deg, #e4572e 0 10px, #29335c 10px 20px)";
+const OTHER =
+  "repeating-linear-gradient(-45deg, #2a9d8f 0 6px, #f4a261 6px 12px)";
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}, the dropzone's ground stays solid with files over it, and its edge never reaches past its box`, async ({
+    page,
+  }) => {
+    await openExample(page, "file-upload", "basic", { theme });
+    const zone = page.locator("[data-slot=file-input-dropzone]");
+    await page.mouse.move(1, 1);
+    // Nothing of the zone drawn: what lies just outside its box on its own.
+    await zone.evaluate((element) => {
+      element.style.visibility = "hidden";
+    });
+    const bare = await zoneShots(page, STRIPES);
+    await zone.evaluate((element) => {
+      element.style.visibility = "";
+    });
+    await expect(async () => {
+      const rest = await zoneShots(page, STRIPES);
+      expect(rest.outside).toStrictEqual(bare.outside);
+    }).toPass();
+    await zone.hover({ position: { x: 16, y: 16 } });
+    await expect.poll(async () => await zoneLook(page)).toBe("hover");
+    const hovered = await zoneShots(page, STRIPES);
+    expect(hovered.outside).toStrictEqual(bare.outside);
+    await page.mouse.move(1, 1);
+    await dragOver(page, "application/pdf");
+    await expect(zone).toHaveAttribute("data-dragging", "");
+    const over = await zoneShots(page, STRIPES);
+    expect(over.outside).toStrictEqual(bare.outside);
+    // Another ground behind it changes nothing inside it: none of it shows through.
+    const overOther = await zoneShots(page, OTHER);
+    expect(overOther.inside).toBe(over.inside);
+  });
+}
 
 test("made taller, the dropzone keeps its icon and line together in its middle", async ({
   page,
