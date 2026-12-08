@@ -392,11 +392,16 @@ describe("nothing runs on once it is gone", () => {
 
   test("an answer, once gone, leaves none of its readings held", () => {
     setFlagsFromString("--expose-gc");
-    // With the flag set, a new context's `gc` is V8's collector.
+    // With the flag set, a new context's `gc` is V8's collector, run as a last resort, as a heap
+    // snapshot runs it: that also lets go of what V8 still holds for its own work in progress (the
+    // optimising compiler's, on other threads). A plain run, on a busy machine, now and then
+    // counted 88 MB of readings that a last-resort run just after, on the same heap, did not.
     const collect: unknown = runInNewContext("gc");
     const held = () => {
       if (typeof collect === "function") {
-        Reflect.apply(collect, undefined, []);
+        Reflect.apply(collect, undefined, [
+          { type: "major", execution: "sync", flavor: "last-resort" },
+        ]);
       }
       return getHeapStatistics().used_heap_size;
     };

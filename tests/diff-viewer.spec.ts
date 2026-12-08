@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator } from "@playwright/test";
 
-import { liveRegion, openExample, tokenColour } from "./example.ts";
+import { liveRegion, openExample, settled, tokenColour } from "./example.ts";
 
 test("a unified diff is a table of lines, its columns named", async ({
   page,
@@ -530,6 +530,10 @@ test.describe("many files", () => {
       name: /^Show \d+ unchanged lines$/u,
     });
     await fold.first().scrollIntoViewIfNeeded();
+    // A scroll is answered on the next frame: the rows that come into view are drawn and measured
+    // then, and what stands below them moves to its place. Read before that frame, on a busy
+    // machine, the next file's header stood 16px from where it is drawn.
+    await settled(page);
     const before = await topOf(header);
     const rows = Number(
       await file.getByRole("table").getAttribute("aria-rowcount")
@@ -545,6 +549,7 @@ test.describe("many files", () => {
     // Folding a file keeps its header where it is, under the pointer that pressed it.
     const next = page.getByRole("button", { name: /step-041\.ts/u });
     await next.scrollIntoViewIfNeeded();
+    await settled(page);
     const place = await topOf(next);
     await next.click();
     await expect(next).toHaveAttribute("aria-expanded", "false");
