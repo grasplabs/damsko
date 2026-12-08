@@ -1118,6 +1118,31 @@ test("a row says its count, its time, the Working mark and the unread dot in wor
   ).toBeHidden();
 });
 
+test("a row's status stands at its end in the Working mark's place, said in words and named in the row's tooltip, on a pointer's rest and on focus", async ({
+  page,
+}) => {
+  await openExample(page, "app-shell-01", "frame");
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const held = sidebar.getByRole("link", {
+    name: "Board pack 2d ago Waiting for you",
+  });
+  await expect(held).toBeVisible();
+  // The row at work beside it keeps the Working mark.
+  await expect(
+    sidebar.getByRole("link", { name: "Q3 numbers 2h ago Working" })
+  ).toBeVisible();
+  await held.hover();
+  // Its name shows whole, so the tooltip tells only the status.
+  await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
+  await page.mouse.move(800, 400);
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await sidebar.getByRole("link", { name: /^Kickoff notes/u }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(held).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
+});
+
 test("a row's menu, from its dots or a right-click, renames it in place; F2 does too, and Escape keeps the name", async ({
   page,
 }) => {

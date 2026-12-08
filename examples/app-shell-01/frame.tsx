@@ -14,6 +14,7 @@ import {
 import type {
   AppShellNavGroup,
   AppShellNavRow,
+  AppShellRowStatus,
 } from "@grasp-os/ui/blocks/app-shell-01/app-shell-01-sidebar";
 import { PageHeader } from "@grasp-os/ui/components/page-header";
 import {
@@ -44,6 +45,7 @@ import {
   LogOutIcon,
   MonitorIcon,
   MoonIcon,
+  PauseIcon,
   PencilIcon,
   ServerIcon,
   SettingsIcon,
@@ -93,6 +95,7 @@ interface Note {
   end: string;
   working?: boolean;
   unread?: boolean;
+  status?: AppShellRowStatus;
 }
 
 const waiting = [
@@ -103,10 +106,10 @@ const waiting = [
 
 // A whole frame from the shell's sidebar parts: under the head the Home | Inbox switch, the Inbox's
 // count a dot on its bell; the rows as data in groups that fold, with counts, quiet rows with their
-// time at the end, an unread dot, the Working mark and a menu that renames in place; an
-// row with a mark of the product's own at its end; an organisation's own level, with Back and its
-// name as one raised row (Sidebar's SidebarLevelHeader); the person at the foot with
-// their menu, the theme as segments at the end of its row.
+// time at the end, an unread dot, the Working mark, a still status of the product's own and a menu
+// that renames in place; a row with a mark of the product's own at its end; an organisation's own
+// level, with Back and its name as one raised row (Sidebar's SidebarLevelHeader); the person at the
+// foot with their menu, the theme as segments at the end of its row.
 export default function AppShellFrame() {
   const [view, setView] = useState<View>("home");
   const [place, setPlace] = useState("home");
@@ -114,6 +117,13 @@ export default function AppShellFrame() {
   const [notes, setNotes] = useState<Note[]>([
     { id: "q3", name: "Q3 numbers", end: "2h", working: true },
     { id: "kickoff", name: "Kickoff notes", end: "1d", unread: true },
+    // Held until someone says yes: a still mark, told apart from Working by its shape.
+    {
+      id: "board",
+      name: "Board pack",
+      end: "2d",
+      status: { icon: PauseIcon, label: "Waiting for you" },
+    },
     { id: "hiring", name: "Hiring plan", end: "3d" },
     // Two of a name: each row is kept by its id.
     { id: "untitled-1", name: "Untitled", end: "4d" },
@@ -207,6 +217,7 @@ export default function AppShellFrame() {
           endText: `${note.end} ago`,
           working: note.working,
           unread: note.unread,
+          status: note.status,
           // Opened, it is read.
           onClick: () => {
             setPlace(note.id);
