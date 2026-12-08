@@ -50,8 +50,17 @@ const showsFocus = async (page: Page) =>
     if (ringOn !== null && ringOn !== undefined) {
       parts.push(...document.querySelectorAll(ringOn));
     }
-    const look = () =>
-      parts
+    // A part's look can move from one state to the other over a moment, reduced motion or not (a
+    // field's edge and halo over duration-hover): read part way, what it says depends on how far
+    // the page's frames have come, on a busy machine none at all. Each such move is taken to its
+    // end first, so the look read is the one it comes to rest at.
+    const look = () => {
+      for (const moving of document.getAnimations()) {
+        if (moving instanceof CSSTransition) {
+          moving.finish();
+        }
+      }
+      return parts
         .map((part) => {
           const style = getComputedStyle(part);
           // An outline whose style is none draws nothing, whatever its width and colour say.
@@ -62,6 +71,7 @@ const showsFocus = async (page: Page) =>
           return `${outline} ${style.boxShadow} ${style.borderColor}`;
         })
         .join("|");
+    };
     const name =
       focused.getAttribute("aria-label") ??
       (focused.textContent ?? "").trim().slice(0, 40) ??

@@ -916,9 +916,16 @@ test("maths: a formula written past 4,000 characters loses its drawing and is it
 }) => {
   await openExample(page, "markdown", "math-growing");
   const formula = page.locator("[data-slot=markdown-math]");
+  const more = page.getByRole("button", { name: "Write more" });
   // Drawn while it is under the cap.
   await expect(formula.locator("math")).toHaveCount(1);
-  await expect(page.locator("[data-done]")).toHaveCount(1, { timeout: 15_000 });
+  // Written past it, while still being written: its TeX.
+  await more.click();
+  await expect(formula.locator("math")).toHaveCount(0);
+  await expect(formula.locator("code")).toHaveText(/^(?:x\+){2010}x$/u);
+  // And once it is all written.
+  await more.click();
+  await expect(page.locator("[data-done]")).toHaveCount(1);
   await expect(formula.locator("math")).toHaveCount(0);
   await expect(formula.locator("code")).toHaveText(/^(?:x\+){2040}x$/u);
 });

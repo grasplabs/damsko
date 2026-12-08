@@ -86,7 +86,17 @@ test.describe("with motion", () => {
     await expect(page.locator("[data-idle-phase]")).toBeAttached();
     await page.clock.runFor(6500);
     await expect(page.locator("[data-idle-phase=rest]")).toBeAttached();
-    await expect(line).toHaveCSS("opacity", "0.85");
+    // The line fades in as a CSS transition, on the browser's own time, which the paused clock
+    // does not hold: read as it comes, it is part way (most often not yet begun). Its fade is taken
+    // to its end, so what is read is where the line comes to rest.
+    expect(
+      await line.evaluate((element) => {
+        for (const fade of element.getAnimations()) {
+          fade.finish();
+        }
+        return getComputedStyle(element).opacity;
+      })
+    ).toBe("0.85");
   });
 
   test("a key ends it and does nothing else; focus and scroll stay where they were", async ({
