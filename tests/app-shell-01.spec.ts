@@ -1202,35 +1202,100 @@ test("a status on a row without a menu is said, and named in the row's tooltip",
   await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
 });
 
-test("a status that comes and goes leaves the focus on its row, and its tooltip closes as it goes; without one, a whole name has no tooltip", async ({
+/** The status example, its clock paused, and the button that holds and lets go its import. */
+const statusExample = async (page: Page) => {
+  await openExample(page, "app-shell-01", "status", { time: fixedTime });
+  await page.clock.pauseAt(new Date(fixedTime.getTime() + 60_000));
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const toggle = page.getByRole("button", {
+    name: /^(?:Hold the import|Let the import go)$/u,
+  });
+  return {
+    sidebar,
+    nightly: sidebar.getByRole("link", { name: /^Nightly import/u }),
+    tip: page.getByRole("tooltip"),
+    // Pressed without taking the focus, as the work behind the row moves on by itself.
+    toggle: async () => {
+      await toggle.dispatchEvent("click");
+    },
+  };
+};
+
+test("a status that comes, goes and comes again leaves the focus on its row", async ({
   page,
 }) => {
-  await openExample(page, "app-shell-01", "status", { time: fixedTime });
-  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
-  const nightly = sidebar.getByRole("link", { name: /^Nightly import/u });
-  const tip = page.getByRole("tooltip");
+  const { sidebar, nightly, toggle } = await statusExample(page);
+  const named = (name: string) =>
+    sidebar.getByRole("link", { name, exact: true });
   await nightly.focus();
+  await toggle();
+  await expect(
+    named("Nightly import of every ledger Waiting for you")
+  ).toBeFocused();
+  await toggle();
+  await expect(named("Nightly import of every ledger")).toBeFocused();
+  await toggle();
+  await expect(
+    named("Nightly import of every ledger Waiting for you")
+  ).toBeFocused();
+});
+
+test("a row's tooltip closes when its status goes, keeping its words as it fades, and opens again only on the next rest", async ({
+  page,
+}) => {
+  const { nightly, tip, toggle } = await statusExample(page);
+  await toggle();
   await nightly.hover();
   await page.clock.runFor(1000);
+  // The mark takes the name's room, so its whole name shows above the status.
+  await expect(tip).toHaveText("Nightly import of every ledgerWaiting for you");
+  // The status goes while the tooltip shows: the name fits whole again, so
+  // it has nothing left to say and closes, its words kept for its fade.
+  const fading = await page.evaluate(async () => {
+    const button = [...document.querySelectorAll("button")].find(
+      (each) => each.textContent === "Let the import go"
+    );
+    button?.click();
+    // A task later, as the page draws what the press changed: the clock the
+    // page runs on is held, and a message is not.
+    const drawn = Promise.withResolvers<unknown>();
+    const { port1, port2 } = new MessageChannel();
+    port1.addEventListener("message", drawn.resolve, { once: true });
+    port1.start();
+    port2.postMessage(null);
+    await drawn.promise;
+    // The tooltip that was open: the one placed beside its row.
+    const shown = document.querySelector('[role="tooltip"][popover]');
+    return {
+      closed: shown instanceof HTMLElement && "closed" in shown.dataset,
+      words: shown?.textContent ?? null,
+    };
+  });
   await expect(tip).toBeHidden();
   await page.mouse.move(800, 400);
-  // Held for a yes: the status comes, and the row keeps the focus.
+  // The status comes back with the pointer away: nothing opens by itself.
+  await toggle();
   await page.clock.runFor(1000);
-  await expect(
-    sidebar.getByRole("link", {
-      name: "Nightly import Waiting for you",
-      exact: true,
-    })
-  ).toBeFocused();
+  const away = await tip.isVisible();
   await nightly.hover();
   await page.clock.runFor(1000);
-  await expect(tip).toHaveText("Waiting for you");
-  // Let go: the status goes, its tooltip with it, and the focus stays.
+  await expect(tip).toHaveText("Nightly import of every ledgerWaiting for you");
+  expect({ fading, away }).toStrictEqual({
+    fading: {
+      closed: true,
+      words: "Nightly import of every ledgerWaiting for you",
+    },
+    away: false,
+  });
+});
+
+test("without a status, a row whose name fits whole has no tooltip", async ({
+  page,
+}) => {
+  const { nightly, tip } = await statusExample(page);
+  await nightly.hover();
   await page.clock.runFor(1000);
   await expect(tip).toBeHidden();
-  await expect(
-    sidebar.getByRole("link", { name: "Nightly import", exact: true })
-  ).toBeFocused();
 });
 
 test("a row's menu, from its dots or a right-click, renames it in place; F2 does too, and Escape keeps the name", async ({

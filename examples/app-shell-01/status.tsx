@@ -10,11 +10,12 @@ import type {
   AppShellNavRow,
   AppShellRowStatus,
 } from "@grasp-os/ui/blocks/app-shell-01/app-shell-01-sidebar";
+import { Button } from "@grasp-os/ui/components/button";
 import { PageHeader } from "@grasp-os/ui/components/page-header";
 import { PauseIcon, TrashIcon } from "@grasp-os/ui/lib/icons";
 import { colors, radius, size } from "@grasp-os/ui/lib/tokens.stylex";
 import * as stylex from "@stylexjs/stylex";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const layout = stylex.create({
   // The app's window: the card's corner plus the room round it, so the two corners nest.
@@ -34,22 +35,11 @@ const waits: AppShellRowStatus = { icon: PauseIcon, label: "Waiting for you" };
 // A row's status: the product's own still mark at the row's end, where the Working mark and the
 // unread dot stand, in their place while it is given. A long name with a menu, at work and unread
 // too: the status is what the row says. A row without a menu. And one whose status comes and goes
-// as the work behind it moves on: held for a yes after two seconds, let go two seconds later.
+// as the work behind it moves on, from the page's button: its name fits whole until the mark takes
+// its room.
 export default function AppShellStatus() {
   const [place, setPlace] = useState("review");
   const [held, setHeld] = useState(false);
-  useEffect(() => {
-    const hold = setTimeout(() => {
-      setHeld(true);
-    }, 2000);
-    const letGo = setTimeout(() => {
-      setHeld(false);
-    }, 4000);
-    return () => {
-      clearTimeout(hold);
-      clearTimeout(letGo);
-    };
-  }, []);
   const row = (
     id: string,
     label: string,
@@ -84,7 +74,11 @@ export default function AppShellStatus() {
       }
     ),
     row("expenses", "Expenses", { status: waits }),
-    row("import", "Nightly import", held ? { status: waits } : {}),
+    row(
+      "import",
+      "Nightly import of every ledger",
+      held ? { status: waits } : {}
+    ),
   ];
   const title = rows.find((each) => each.id === place)?.label ?? "";
   return (
@@ -100,7 +94,19 @@ export default function AppShellStatus() {
       >
         <AppShellHeader title={title} />
         <AppShellPage>
-          <PageHeader title={title} />
+          <PageHeader
+            title={title}
+            actions={
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setHeld((now) => !now);
+                }}
+              >
+                {held ? "Let the import go" : "Hold the import"}
+              </Button>
+            }
+          />
         </AppShellPage>
       </AppShell>
     </div>
