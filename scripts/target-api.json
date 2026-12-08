@@ -1624,6 +1624,7 @@
     ],
     "src/blocks/app-shell-01/app-shell-01-sidebar.tsx": [
       "AppShellRowAction",
+      "AppShellRowStatus",
       "AppShellNavSubRow",
       "AppShellNavRow",
       "AppShellNavMore",

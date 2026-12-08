@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  fixedTime,
   listenToLiveRegions,
   openExample,
   openExampleAsleep,
@@ -1116,6 +1117,208 @@ test("a row says its count, its time, the Working mark and the unread dot in wor
   await expect(
     organisations.getByRole("link", { name: /Answering Acme/u })
   ).toBeHidden();
+});
+
+test("a row's status stands at its end in the Working mark's place, said in words and named in the row's tooltip, on a pointer's rest and on focus", async ({
+  page,
+}) => {
+  await openExample(page, "app-shell-01", "frame");
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const held = sidebar.getByRole("link", {
+    name: "Board pack 2d ago Waiting for you",
+  });
+  await expect(held).toBeVisible();
+  // The row at work beside it keeps the Working mark.
+  await expect(
+    sidebar.getByRole("link", { name: "Q3 numbers 2h ago Working" })
+  ).toBeVisible();
+  await held.hover();
+  // Its name shows whole, so the tooltip tells only the status.
+  await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
+  await page.mouse.move(800, 400);
+  await expect(page.getByRole("tooltip")).toBeHidden();
+  await sidebar.getByRole("link", { name: /^Kickoff notes/u }).focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(held).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
+});
+
+test("a long name with a status: the tooltip shows the whole name over the status; at work and unread too, the status is all its end says, in the regular weight", async ({
+  page,
+}) => {
+  await openExample(page, "app-shell-01", "status");
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const review = sidebar.getByRole("link", {
+    name: "Quarterly board review with finance, legal and the auditors Waiting for you",
+    exact: true,
+  });
+  await expect(review).toBeVisible();
+  // Its unread dot gives way to the status, and the weight that goes with it too.
+  await expect(review).toHaveCSS("font-weight", "400");
+  await review.hover();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText(
+    "Quarterly board review with finance, legal and the auditors"
+  );
+  await expect(tip).toContainText("Waiting for you");
+});
+
+test("a status shows at rest and gives way to the row's dots under a pointer and on focus", async ({
+  page,
+}) => {
+  await openExample(page, "app-shell-01", "status");
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const review = sidebar.getByRole("link", {
+    name: /^Quarterly board review/u,
+  });
+  const mark = review.locator("[data-slot=sidebar-row-status]");
+  const dots = sidebar.getByRole("button", {
+    name: "More for Quarterly board review with finance, legal and the auditors",
+  });
+  await page.mouse.move(800, 400);
+  await expect(mark).toHaveCSS("opacity", "1");
+  await expect(dots).toHaveCSS("opacity", "0");
+  await review.hover();
+  await expect(mark).toHaveCSS("opacity", "0");
+  await expect(dots).toHaveCSS("opacity", "1");
+  await page.mouse.move(800, 400);
+  await expect(mark).toHaveCSS("opacity", "1");
+  await review.focus();
+  await expect(mark).toHaveCSS("opacity", "0");
+  await expect(dots).toHaveCSS("opacity", "1");
+});
+
+test("a status on a row without a menu is said, and named in the row's tooltip", async ({
+  page,
+}) => {
+  await openExample(page, "app-shell-01", "status");
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const expenses = sidebar.getByRole("button", {
+    name: "Expenses Waiting for you",
+    exact: true,
+  });
+  await expenses.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Waiting for you");
+});
+
+/** The status example, its clock paused, and the button that holds and lets go its import. */
+const statusExample = async (page: Page) => {
+  await openExample(page, "app-shell-01", "status", { time: fixedTime });
+  await page.clock.pauseAt(new Date(fixedTime.getTime() + 60_000));
+  const sidebar = page.getByRole("complementary", { name: "Sidebar" });
+  const toggle = page.getByRole("button", {
+    name: /^(?:Hold the import|Let the import go)$/u,
+  });
+  return {
+    sidebar,
+    nightly: sidebar.getByRole("link", { name: /^Nightly import/u }),
+    tip: page.getByRole("tooltip"),
+    // Pressed without taking the focus, as the work behind the row moves on by itself.
+    toggle: async () => {
+      await toggle.dispatchEvent("click");
+    },
+  };
+};
+
+test("a status that comes, goes and comes again leaves the focus on its row", async ({
+  page,
+}) => {
+  const { sidebar, nightly, toggle } = await statusExample(page);
+  const named = (name: string) =>
+    sidebar.getByRole("link", { name, exact: true });
+  await nightly.focus();
+  await toggle();
+  await expect(
+    named("Nightly import of every ledger Waiting for you")
+  ).toBeFocused();
+  await toggle();
+  await expect(named("Nightly import of every ledger")).toBeFocused();
+  await toggle();
+  await expect(
+    named("Nightly import of every ledger Waiting for you")
+  ).toBeFocused();
+});
+
+test("a row's tooltip closes when its status goes, keeping its words as it fades, and opens again only on the next rest", async ({
+  page,
+}) => {
+  const { nightly, tip, toggle } = await statusExample(page);
+  await toggle();
+  await nightly.hover();
+  await page.clock.runFor(1000);
+  // The mark takes the name's room, so its whole name shows above the status.
+  await expect(tip).toHaveText("Nightly import of every ledgerWaiting for you");
+  // The status goes while the tooltip shows: the name fits whole again, so
+  // it has nothing left to say and closes, its words kept for its fade.
+  const fading = await page.evaluate(async () => {
+    const button = [...document.querySelectorAll("button")].find(
+      (each) => each.textContent === "Let the import go"
+    );
+    button?.click();
+    // A task later, as the page draws what the press changed: the clock the
+    // page runs on is held, and a message is not.
+    const drawn = Promise.withResolvers<unknown>();
+    const { port1, port2 } = new MessageChannel();
+    port1.addEventListener("message", drawn.resolve, { once: true });
+    port1.start();
+    port2.postMessage(null);
+    await drawn.promise;
+    // The tooltip that was open: the one placed beside its row.
+    const shown = document.querySelector('[role="tooltip"][popover]');
+    return {
+      closed: shown instanceof HTMLElement && "closed" in shown.dataset,
+      words: shown?.textContent ?? null,
+    };
+  });
+  await expect(tip).toBeHidden();
+  await page.mouse.move(800, 400);
+  // The status comes back with the pointer away: nothing opens by itself.
+  await toggle();
+  await page.clock.runFor(1000);
+  const away = await tip.isVisible();
+  await nightly.hover();
+  await page.clock.runFor(1000);
+  await expect(tip).toHaveText("Nightly import of every ledgerWaiting for you");
+  expect({ fading, away }).toStrictEqual({
+    fading: {
+      closed: true,
+      words: "Nightly import of every ledgerWaiting for you",
+    },
+    away: false,
+  });
+});
+
+test("without a status, a row whose name fits whole has no tooltip", async ({
+  page,
+}) => {
+  const { nightly, tip } = await statusExample(page);
+  await nightly.hover();
+  await page.clock.runFor(1000);
+  await expect(tip).toBeHidden();
+});
+
+test("pressing a button row closes its tooltip, and a press before the tooltip's delay keeps it from opening", async ({
+  page,
+}) => {
+  const { sidebar, tip } = await statusExample(page);
+  const expenses = sidebar.getByRole("button", { name: /^Expenses/u });
+  await expenses.hover();
+  await page.clock.runFor(1000);
+  await expect(tip).toHaveText("Waiting for you");
+  await expenses.click();
+  await expect(tip).toBeHidden();
+  // The press is the row's own still: its page opens.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Expenses"
+  );
+  await page.mouse.move(800, 400);
+  await page.clock.runFor(1000);
+  await expenses.hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.clock.runFor(1000);
+  await expect(tip).toBeHidden();
 });
 
 test("a row's menu, from its dots or a right-click, renames it in place; F2 does too, and Escape keeps the name", async ({
