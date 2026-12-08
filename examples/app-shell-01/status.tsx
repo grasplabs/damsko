@@ -34,7 +34,8 @@ const waits: AppShellRowStatus = { icon: PauseIcon, label: "Waiting for you" };
 
 // A row's status: the product's own still mark at the row's end, where the Working mark and the
 // unread dot stand, in their place while it is given. A long name with a menu, at work and unread
-// too: the status is what the row says. A row without a menu. And one whose status comes and goes
+// too: the status is what the row says. A row without a menu, a button rather than a link: it moves
+// the page itself. And one whose status comes and goes
 // as the work behind it moves on, from the page's button: its name fits whole until the mark takes
 // its room.
 export default function AppShellStatus() {
@@ -73,7 +74,16 @@ export default function AppShellStatus() {
         ],
       }
     ),
-    row("expenses", "Expenses", { status: waits }),
+    {
+      id: "expenses",
+      label: "Expenses",
+      current: place === "expenses",
+      quiet: true,
+      status: waits,
+      onClick: () => {
+        setPlace("expenses");
+      },
+    },
     row(
       "import",
       "Nightly import of every ledger",

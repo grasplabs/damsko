@@ -1194,7 +1194,7 @@ test("a status on a row without a menu is said, and named in the row's tooltip",
 }) => {
   await openExample(page, "app-shell-01", "status");
   const sidebar = page.getByRole("complementary", { name: "Sidebar" });
-  const expenses = sidebar.getByRole("link", {
+  const expenses = sidebar.getByRole("button", {
     name: "Expenses Waiting for you",
     exact: true,
   });
@@ -1294,6 +1294,29 @@ test("without a status, a row whose name fits whole has no tooltip", async ({
 }) => {
   const { nightly, tip } = await statusExample(page);
   await nightly.hover();
+  await page.clock.runFor(1000);
+  await expect(tip).toBeHidden();
+});
+
+test("pressing a button row closes its tooltip, and a press before the tooltip's delay keeps it from opening", async ({
+  page,
+}) => {
+  const { sidebar, tip } = await statusExample(page);
+  const expenses = sidebar.getByRole("button", { name: /^Expenses/u });
+  await expenses.hover();
+  await page.clock.runFor(1000);
+  await expect(tip).toHaveText("Waiting for you");
+  await expenses.click();
+  await expect(tip).toBeHidden();
+  // The press is the row's own still: its page opens.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "Expenses"
+  );
+  await page.mouse.move(800, 400);
+  await page.clock.runFor(1000);
+  await expenses.hover();
+  await page.mouse.down();
+  await page.mouse.up();
   await page.clock.runFor(1000);
   await expect(tip).toBeHidden();
 });
