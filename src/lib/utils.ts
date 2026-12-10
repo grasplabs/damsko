@@ -11,6 +11,7 @@ import {
   isValidElement,
   lazy,
   use,
+  useId,
   useSyncExternalStore,
 } from "react";
 import type { ReactElement, ReactNode, Ref } from "react";
@@ -433,6 +434,10 @@ export const useReducedMotion = () =>
     () => window.matchMedia(REDUCE).matches,
     () => false
   );
+
+/** An id of React's, with `prefix`, as an SVG id and `url(#…)` take it: its own per drawing on the page. */
+export const useSvgId = (prefix: string) =>
+  `${prefix}${useId().replaceAll(/[^\w-]/gu, "")}`;
 
 /** Sets a ref, a function or an object, to `node`. */
 export const assignRef = <T>(ref: Ref<T> | undefined, node: T | null) => {
